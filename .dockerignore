@@ -49,3 +49,6 @@
 # Ignore Docker-related files
 /.dockerignore
 /Dockerfile*
+
+# 本番サーバー用の秘密情報
+/deploy/.env

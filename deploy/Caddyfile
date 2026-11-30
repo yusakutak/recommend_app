@@ -1,0 +1,6 @@
+# APP_DOMAIN（例: 34-123-45-67.sslip.io）宛てのアクセスをHTTPSで受けて、Railsアプリへ中継する
+# 証明書はCaddyが自動で取得・更新する
+{$APP_DOMAIN} {
+	encode gzip
+	reverse_proxy app:80
+}

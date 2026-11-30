@@ -1,0 +1,46 @@
+# 本番サーバー（Google Compute Engine）用の構成
+#   app   : Railsアプリ（リポジトリ直下のDockerfileをこのサーバー上でビルド）
+#   caddy : HTTPSの入り口。Let's Encryptの証明書を自動で取得・更新し、appへ中継する
+#
+# 使い方（サーバー上で、リポジトリ直下から）:
+#   docker compose -f deploy/compose.yml --env-file deploy/.env up -d --build
+#
+# deploy/.env に必要な値（.env はGitに入らない）:
+#   RAILS_MASTER_KEY=（手元の config/master.key の中身）
+#   APP_DOMAIN=（例: 34-123-45-67.sslip.io）
+
+services:
+  app:
+    build:
+      context: ..
+    restart: unless-stopped
+    environment:
+      RAILS_MASTER_KEY: ${RAILS_MASTER_KEY:?deploy/.env に RAILS_MASTER_KEY を設定してください}
+      APP_DOMAIN: ${APP_DOMAIN}
+      SOLID_QUEUE_IN_PUMA: "true"
+      # e2-micro（メモリ1GB）向けにプロセス・スレッドを控えめにする
+      WEB_CONCURRENCY: "1"
+      RAILS_MAX_THREADS: "3"
+    volumes:
+      # SQLiteのDB（ユーザー・アンケート・レビューなど）はここに保存され、再ビルドしても消えない
+      - app_storage:/rails/storage
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - app
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?deploy/.env に APP_DOMAIN を設定してください}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  app_storage:
+  caddy_data:
+  caddy_config:

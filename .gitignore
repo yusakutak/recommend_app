@@ -32,3 +32,6 @@
 
 # Ignore master key for decrypting credentials and more.
 /config/master.key
+
+# 本番サーバー用の秘密情報（RAILS_MASTER_KEYなど）
+/deploy/.env

@@ -1,6 +1,6 @@
 # recommend_app（今日の食事決め太郎）
 
-> このセクションは「どのフォルダ・ファイルに何が入っているか」をすぐ思い出せるようにするための構成メモ。初めてこのリポジトリを見る人でも読めるように書いている。
+> このセクションは「どのフォルダ・ファイルに何が入っているか」チェック用
 
 ## 📁 トップレベルの構成
 
@@ -300,8 +300,18 @@ Depending on your application's configuration some manual setup may be required:
 ・各ユーザの嗜好パラメータ確認機能(アンケート機能の嗜好情報がベース)
 ・レビュー後のユーザ嗜好情報の自動調整
 
+##APIの情報取得に必要なコマンド
+#ジャンルの種類取得
+rails runner "require 'net/http'; require 'json'; api_key = Rails.application.credentials.dig(:hotpepper, :api_key); uri = URI('https://webservice.recruit.co.jp/hotpepper/genre/v1/'); uri.query = URI.encode_www_form(key: api_key, format: 'json'); res = Net::HTTP.get_response(uri); body = JSON.parse(res.body); puts body.inspect"
 
-中間発表フィードバック
+#価格取得に必要なコマンド
+rails runner "require 'net/http'; require 'json'; api_key = Rails.application.credentials.dig(:hotpepper, :api_key); uri = URI('https://webservice.recruit.co.jp/hotpepper/budget/v1/'); uri.query = URI.encode_www_form(key: api_key, format: 'json'); res = Net::HTTP.get_response(uri); body = JSON.parse(res.body); puts body.inspect"
+
+#各お店の詳細情報取得に必要なコマンド
+rails runner "require 'net/http'; require 'json'; api_key = Rails.application.credentials.dig(:hotpepper, :api_key); uri = URI('https://webservice.recruit.co.jp/hotpepper/gourmet/v1/'); uri.query = URI.encode_www_form(key: api_key, keyword: '地名“例：吉祥寺”', count: 1, format: 'json'); res = Net::HTTP.get_response(uri); body = JSON.parse(res.body); shop = body.dig('results','shop')&.first; shop.each { |k,v| puts \"#{k}: #{v.inspect[0,150]}\" }"
+
+
+#　中間発表フィードバック
 ・価格帯の絞り込み→APIあるから実装可能◎
 ・皆の間をとるのもいいが、一人がここ行きたいってところに行くことも多い
 →使う場面の明確化　→発表に向けて定義づけ必要◎
@@ -312,3 +322,15 @@ Depending on your application's configuration some manual setup may be required:
 ・リアルタイムの空き状況→そのお店が公開しているかによるしAPIでは閲覧できない✖
 ・個人向けにもレコメンドしてほしい
 →ユーザへのおすすめにユーザベース協調フィルタリング導入？(コサイン類似度によるコーディング)https://leisurelab.hatenablog.com/entry/user-based-cf△
+
+#　進捗報告フィードバック
+・アレルギー・宗教上の理由で食べれないのはどうする？
+→嫌いだけでいいのではないか？；各理由に関しては飲食店がある程度絞れた時点で各自決めてもらえばいいのでは？
+→APIの機能にないから難しい
+・クラウドフレア　無料枠あり　サーバー立ち上げる必要あり
+
+スマホ画面用に修正
+・検索機能を上に持ってくる、ヘッダーの修正
+・ラジオボタンをチェックボックスに変更
+・ジャンルの部分が縦長すぎるから閉じれるようにしたい
+

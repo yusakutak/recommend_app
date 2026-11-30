@@ -4,6 +4,13 @@ class User < ApplicationRecord
   devise :database_authenticatable, :registerable,
          :recoverable, :rememberable, :validatable
 
+  # フレンド検索用のユーザーID（半角英数字と_、4〜20文字、重複不可、登録後は変更不可）
+  validates :user_code,
+            presence: { message: "を入力してください" },
+            length: { in: 4..20, message: "は4〜20文字で入力してください" },
+            format: { with: /\A[a-zA-Z0-9_]+\z/, message: "は半角英数字と_のみ使えます" },
+            uniqueness: { case_sensitive: false, message: "はすでに使われています" }
+  attr_readonly :user_code
 
   has_many :preferences
   has_many :categories, through: :preferences
@@ -41,5 +48,15 @@ class User < ApplicationRecord
 
   def preference_for(category)
     preferences.find_by(category_id: category.id)
+  end
+
+  # 訪問したがまだレビューしていない訪問履歴（新しい順・同じ店は1件にまとめる）
+  def visits_waiting_for_review
+    reviewed_ids = reviews.select(:restaurant_id)
+    visit_histories.includes(:restaurant)
+                   .where.not(restaurant_id: reviewed_ids)
+                   .order(visited_on: :desc, id: :desc)
+                   .to_a
+                   .uniq(&:restaurant_id)
   end
 end

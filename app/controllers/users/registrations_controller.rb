@@ -40,12 +40,12 @@ class Users::RegistrationsController < Devise::RegistrationsController
 
   protected
 
-  # フォームの「名前」欄をDeviseの登録処理で受け取れるように許可する
+  # フォームの「名前」「ユーザーID」欄をDeviseの登録処理で受け取れるように許可する
   def configure_sign_up_params
-    devise_parameter_sanitizer.permit(:sign_up, keys: [ :name ])
+    devise_parameter_sanitizer.permit(:sign_up, keys: [ :name, :user_code ])
   end
 
-  # アカウント編集時も同様に「名前」欄を許可する
+  # アカウント編集時は「名前」欄のみ許可する（ユーザーIDは変更不可）
   def configure_account_update_params
     devise_parameter_sanitizer.permit(:account_update, keys: [ :name ])
   end

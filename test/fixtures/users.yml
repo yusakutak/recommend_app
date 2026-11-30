@@ -3,9 +3,11 @@
 one:
   name: Taro
   email: taro@example.com
+  user_code: taro_001
   encrypted_password: dummy_encrypted_password_one
 
 two:
   name: Hanako
   email: hanako@example.com
+  user_code: hanako_001
   encrypted_password: dummy_encrypted_password_two

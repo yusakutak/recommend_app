@@ -3,10 +3,11 @@ class RelationshipsController < ApplicationController
   before_action :set_relationship, only: [ :accept, :destroy ]
 
   def create
-    followed = User.find_by(email: params[:email].to_s.strip)
+    code = params[:user_code].to_s.strip.delete_prefix("@")
+    followed = User.where("LOWER(user_code) = ?", code.downcase).first
 
     if followed.nil?
-      redirect_to friends_path, alert: "そのメールアドレスのユーザーが見つかりませんでした。" and return
+      redirect_to friends_path, alert: "そのユーザーIDのユーザーが見つかりませんでした。" and return
     end
 
     if followed == current_user

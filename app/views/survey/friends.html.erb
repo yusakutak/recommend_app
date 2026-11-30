@@ -4,10 +4,11 @@
 </div>
 
 <div class="app-card">
+  <p>あなたのユーザーID：<strong>@<%= current_user.user_code %></strong></p>
   <strong>フレンドを追加</strong>
   <%= form_with url: relationships_path, method: :post, local: true, style: "margin-top:10px;" do |f| %>
     <div class="input-group">
-      <%= f.text_field :email, placeholder: "相手のメールアドレス", class: "form-control" %>
+      <%= f.text_field :user_code, placeholder: "相手のユーザーID", class: "form-control" %>
       <span class="input-group-btn">
         <%= f.submit "申請を送る", class: "btn btn-primary" %>
       </span>
@@ -22,7 +23,7 @@
     <% @friends.each do |friend| %>
       <div class="row" style="margin-bottom:10px; align-items:center;">
         <div class="col-xs-8">
-          <strong><%= friend.name %></strong><br>
+          <strong><%= friend.name %></strong> <small class="text-muted">@<%= friend.user_code %></small><br>
           <small class="text-muted"><%= friend.preferences.count %>ジャンルの好みを回答済み</small>
         </div>
         <div class="col-xs-4 text-right">
@@ -41,7 +42,7 @@
     <% @incoming_requests.each do |request| %>
       <div class="row" style="margin-bottom:10px; align-items:center;">
         <div class="col-xs-8">
-          <strong><%= request.follower.name %></strong>
+          <strong><%= request.follower.name %></strong> <small class="text-muted">@<%= request.follower.user_code %></small>
         </div>
         <div class="col-xs-4 text-right">
           <%= button_to "承認", accept_relationship_path(request), method: :patch, class: "btn btn-sm btn-success" %>

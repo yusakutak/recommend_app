@@ -17,12 +17,19 @@ fi
 if ! command -v docker > /dev/null; then
   echo "== Docker をインストールします"
   curl -fsSL https://get.docker.com | sudo sh
+fi
+# Dockerが入っていても、このユーザーがdockerグループに入っていなければ追加する
+if ! id -nG "$USER" | grep -qw docker; then
   sudo usermod -aG docker "$USER"
 fi
+
+echo "== Artifact Registry からイメージを取得できるようにします"
+gcloud auth configure-docker us-west1-docker.pkg.dev --quiet
 
 echo "== DBの毎日バックアップを設定します（~/backups に14日分）"
 mkdir -p "$HOME/backups"
 CRON_LINE="0 3 * * * bash $HOME/recommend_app/deploy/backup_db.sh >> $HOME/backups/backup.log 2>&1"
-( crontab -l 2>/dev/null | grep -v backup_db.sh ; echo "$CRON_LINE" ) | crontab -
+# crontabが空のときは crontab -l / grep が失敗するので、|| true で止まらないようにする
+{ crontab -l 2>/dev/null | grep -v backup_db.sh || true; echo "$CRON_LINE"; } | crontab -
 
 echo "== 完了しました。一度ログアウトして再接続すると docker コマンドが使えるようになります"

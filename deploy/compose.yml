@@ -1,9 +1,13 @@
 # 本番サーバー（Google Compute Engine）用の構成
-#   app   : Railsアプリ（リポジトリ直下のDockerfileをこのサーバー上でビルド）
+#   app   : Railsアプリ（Cloud Buildでビルド済みのイメージをArtifact Registryから取得）
 #   caddy : HTTPSの入り口。Let's Encryptの証明書を自動で取得・更新し、appへ中継する
 #
-# 使い方（サーバー上で、リポジトリ直下から）:
-#   docker compose -f deploy/compose.yml --env-file deploy/.env up -d --build
+# デプロイ手順:
+#   1. 手元（リポジトリ直下）でイメージをビルド:
+#        gcloud builds submit --region us-west1 --tag us-west1-docker.pkg.dev/project-903d22fa-dae8-4728-980/recommend-app/app:latest .
+#   2. サーバー上（リポジトリ直下）で最新イメージを取得して起動:
+#        docker compose -f deploy/compose.yml --env-file deploy/.env pull
+#        docker compose -f deploy/compose.yml --env-file deploy/.env up -d
 #
 # deploy/.env に必要な値（.env はGitに入らない）:
 #   RAILS_MASTER_KEY=（手元の config/master.key の中身）
@@ -11,16 +15,19 @@
 
 services:
   app:
-    build:
-      context: ..
+    # Cloud Buildでビルドし、Artifact Registryに置いたイメージを使う（VM上ではビルドしない）
+    image: us-west1-docker.pkg.dev/project-903d22fa-dae8-4728-980/recommend-app/app:latest
     restart: unless-stopped
     environment:
       RAILS_MASTER_KEY: ${RAILS_MASTER_KEY:?deploy/.env に RAILS_MASTER_KEY を設定してください}
+      # credentials に secret_key_base が無いので環境変数で渡す（openssl rand -hex 64 で生成）
+      SECRET_KEY_BASE: ${SECRET_KEY_BASE:?deploy/.env に SECRET_KEY_BASE を設定してください}
       APP_DOMAIN: ${APP_DOMAIN}
       SOLID_QUEUE_IN_PUMA: "true"
       # e2-micro（メモリ1GB）向けにプロセス・スレッドを控えめにする
       WEB_CONCURRENCY: "1"
-      RAILS_MAX_THREADS: "3"
+      # DB接続プール数もこの値になる。Solid Queue（ワーカー3スレッド＋管理用2）が5本使うので5未満にしない
+      RAILS_MAX_THREADS: "5"
     volumes:
       # SQLiteのDB（ユーザー・アンケート・レビューなど）はここに保存され、再ビルドしても消えない
       - app_storage:/rails/storage

@@ -1,0 +1,16 @@
+# gcloud builds submit でCloud Buildへ送らないファイル
+# （.gitignore に書いたもの = master.key・deploy/.env なども送らない）
+#!include:.gitignore
+.git
+.gcloudignore
+/node_modules/
+/log/*
+/tmp/*
+/storage/*
+/.json/
+/.ruby-lsp/
+*.xlsx
+*.drawio
+ER.xml
+*.md
+中間発表スライド.html

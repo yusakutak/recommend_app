@@ -1,41 +1,72 @@
 # 個人・グループそれぞれに対する飲食店の推薦スコアを計算するサービスクラス
 class RecommendScore
-  # 個人向け：ユーザーの、あるジャンルへの評価をマッチ率(%)に変える
-  # 未回答、または「1（大嫌い）」の場合はnilを返す
-  def self.match_rate(user, restaurant)
-    category = restaurant.category
-    preference = user.preference_for(category)
+  # レビューの★ごとに、そのジャンルのマッチ率を何ポイント動かすか（レビューした本人にだけ反映）
+  # ★4・5：似たジャンル（同じジャンル）の店を出しやすくする／★3：変動なし／★1・2：出にくくする
+  REVIEW_ADJUSTMENT = { 5 => 10, 4 => 5, 3 => 0, 2 => -5, 1 => -10 }.freeze
+  # 1ジャンルあたりの補正の上限（レビューが重なっても±20ポイントまで）
+  MAX_REVIEW_ADJUSTMENT = 20
+  # 個人向けのおすすめで「好きなジャンル」として検索に使う最低マッチ率（アンケート3＝60%相当）
+  MIN_RATE_FOR_SEARCH = 60
 
-    return nil if preference.nil?
-    return nil if preference.preference <= 1
-
-    preference.preference * 20
+  # ユーザーのレビューから、ジャンルごとの補正値を計算する
+  # 戻り値：{ category_id => 補正ポイント }（レビューが無いジャンルは含まない）
+  def self.review_adjustments(user)
+    totals = Hash.new(0)
+    user.reviews.includes(:restaurant).each do |review|
+      totals[review.restaurant.category_id] += REVIEW_ADJUSTMENT.fetch(review.rating, 0)
+    end
+    totals.transform_values { |value| value.clamp(-MAX_REVIEW_ADJUSTMENT, MAX_REVIEW_ADJUSTMENT) }
   end
 
-  # 個人向け：マッチ率が高い飲食店を、高い順に返す
-  def self.recommend_for_user(user, how_many = 4)
-    good_restaurants = []
+  # アンケートの評価とレビュー補正から、あるジャンルのマッチ率(%)を計算する
+  # 未回答、または「1（嫌い・アレルギー）」の場合はnil（レビューが良くても候補にしない）
+  def self.rate_for_preference(preference, adjustment)
+    return nil if preference.nil? || preference.preference.nil?
+    return nil if preference.preference <= 1
 
-    Restaurant.all.each do |restaurant|
-      rate = match_rate(user, restaurant)
+    (preference.preference * 20 + adjustment.to_i).clamp(0, 100)
+  end
+
+  def self.match_rate(user, restaurant, adjustments = review_adjustments(user))
+    preference = user.preference_for(restaurant.category)
+    rate_for_preference(preference, adjustments[restaurant.category_id])
+  end
+
+  # 個人向け：好みの上位ジャンル（レビュー補正込み）について、指定エリア（conditions）の飲食店を
+  # HotPepperから探し、マッチ率が高い順に返す
+  # conditions：HotpepperClient.search に渡す検索条件（keyword / budget_code / features / time）
+  # 戻り値：[[飲食店, マッチ率(%), 補正ポイント], ...]
+  def self.recommend_for_user(user, conditions, how_many = 12, genres: 3, per_genre: 10)
+    adjustments = review_adjustments(user)
+
+    # マッチ率が60%以上のジャンルから、高い順に選ぶ（同じマッチ率の中ではランダム）
+    # レビューで★4・5を付けたジャンルは上がりやすく、★1・2を付けたジャンルは選ばれにくくなる
+    candidates = []
+    user.preferences.includes(:category).each do |preference|
+      rate = rate_for_preference(preference, adjustments[preference.category_id])
+      candidates << [preference.category, rate] if rate && rate >= MIN_RATE_FOR_SEARCH
+    end
+    top_categories = candidates.shuffle.sort_by { |_category, rate| -rate }.first(genres).map(&:first)
+
+    return [] if top_categories.empty?
+
+    restaurants = HotpepperClient.import_and_search(
+      **conditions,
+      genre_codes: top_categories.map(&:code),
+      count: per_genre
+    )
+
+    good_restaurants = []
+    restaurants.each do |restaurant|
+      rate = match_rate(user, restaurant, adjustments)
       if rate != nil
-        good_restaurants << [restaurant, rate]
+        good_restaurants << [restaurant, rate, adjustments[restaurant.category_id].to_i]
       end
     end
 
     good_restaurants = good_restaurants.shuffle  # 同じマッチ率の中ではランダムな順にする
-
-    sorted = good_restaurants.sort_by { |pair| pair[1] }
-    sorted = sorted.reverse
-
-    top = []
-    i = 0
-    while i < how_many && i < sorted.length
-      top << sorted[i][0]
-      i += 1
-    end
-
-    top
+    sorted = good_restaurants.sort_by { |pair| -pair[1] }
+    sorted.first(how_many)
   end
 
   # グループ向け：論文第4章の計算式 R(G,c) = A_c / (1 + σ_c) で
@@ -85,35 +116,31 @@ class RecommendScore
     sorted.reverse
   end
 
-  # グループ向け：スコア上位ジャンルに属する、実際の飲食店を返す
-  # area・budget_codeを指定すると、その条件でHotPepperに問い合わせて最新の結果を返す
-  # （指定が無ければ、これまでにキャッシュ済みの飲食店から探す）
-  def self.recommend_restaurants_for_group(group, how_many = 6, area: nil, budget_code: nil)
-    ranked_categories = recommend_for_group(group)
+  # グループ向け：スコア上位ジャンルについて、指定エリア（conditions）の飲食店をHotPepperから探す
+  # ジャンルごとに問い合わせるので、最大で genres × per_genre 件になる
+  # 戻り値：[[飲食店, そのジャンルのグループスコア], ...]（スコアが高いジャンルの店ほど前）
+  def self.recommend_restaurants_for_group(group, conditions, genres: 3, per_genre: 8)
+    top = recommend_for_group(group).first(genres)
+    return [] if top.empty?
 
-    top_categories = []
-    i = 0
-    while i < 3 && i < ranked_categories.length
-      top_categories << ranked_categories[i][0]
-      i += 1
+    score_by_category_id = {}
+    top.each do |category, score|
+      score_by_category_id[category.id] = score
     end
 
-    return [] if top_categories.empty?
+    restaurants = HotpepperClient.import_and_search(
+      **conditions,
+      genre_codes: top.map { |category, _score| category.code },
+      count: per_genre
+    )
 
-    if area.present? || budget_code.present?
-      genre_codes = []
-      top_categories.each do |category|
-        genre_codes << category.code
-      end
-
-      HotpepperClient.import_and_search(
-        keyword: area,
-        genre_codes: genre_codes,
-        budget_code: budget_code,
-        count: how_many
-      )
-    else
-      Restaurant.where(category: top_categories).limit(how_many)
+    results = []
+    restaurants.each do |restaurant|
+      score = score_by_category_id[restaurant.category_id]
+      results << [restaurant, score] if score
     end
+
+    # sort_byは安定ソートではないので、元の並び順(index)も比較に含めてHotPepperの並びを保つ
+    results.each_with_index.sort_by { |(_restaurant, score), index| [-score, index] }.map(&:first)
   end
 end

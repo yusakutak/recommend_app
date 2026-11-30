@@ -1,12 +1,12 @@
-<div class="row">
-  <div class="col-xs-8">
-    <h1 style="text-align:left;">グループ</h1>
-    <h2 style="text-align:left;"><%= @groups.size %>グループに参加中</h2>
-  </div>
-  <div class="col-xs-4 text-right">
-    <details>
-      <summary class="btn btn-primary">+ 新規作成</summary>
-      <div class="app-card" style="text-align:left; margin-top:10px;">
+<div class="center">
+  <h1>グループ</h1>
+  <h2><%= @groups.size %>グループに参加中</h2>
+</div>
+
+<details>
+  <summary class="toggle-button">グループを新規作成</summary>
+  <div class="app-card">
+    <div>
         <%= form_with url: groups_path, method: :post, local: true do |f| %>
           <div class="field">
             <label>グループ名</label>
@@ -19,7 +19,7 @@
           <div class="field">
             <label>メンバーを招待</label>
             <% if @friends.empty? %>
-              <p class="text-muted"><small>招待できるフレンドがいません。先にフレンドを追加してください。</small></p>
+              <p class="text-muted"><small>招待できるフレンドがいません。</small></p>
             <% else %>
               <% @friends.each do |friend| %>
                 <div class="checkbox">
@@ -31,12 +31,11 @@
               <% end %>
             <% end %>
           </div>
-          <%= submit_tag "グループを作成", class: "btn btn-primary" %>
+          <%= submit_tag "グループを作成", class: "btn btn-primary btn-block-xs" %>
         <% end %>
-      </div>
-    </details>
+    </div>
   </div>
-</div>
+</details>
 
 <% if @groups.empty? %>
   <p class="text-muted">まだ参加しているグループがありません。</p>

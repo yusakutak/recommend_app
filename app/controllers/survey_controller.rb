@@ -18,7 +18,20 @@ class SurveyController < ApplicationController
     @top_preferences = current_user.preferences.includes(:category).order(preference: :desc).limit(5)
     @friends_count = current_user.friends.count
     @groups_count = current_user.groups.count
-    @recommended_restaurants = RecommendScore.recommend_for_user(current_user, 12)
+    @visits_waiting_for_review = current_user.visits_waiting_for_review.first(3)
+
+    # エリアが指定されたときだけHotPepperに問い合わせる
+    # 未指定のときは nil のままにして、画面でエリア指定を促す
+    @conditions = search_conditions
+    @recommended_restaurants = nil
+    if location_given?(@conditions)
+      begin
+        @recommended_restaurants = RecommendScore.recommend_for_user(current_user, @conditions)
+      rescue HotpepperClient::ApiError => e
+        flash.now[:alert] = "飲食店検索でエラーが発生しました: #{e.message}"
+        @recommended_restaurants = []
+      end
+    end
   end
 
   def form
@@ -51,17 +64,17 @@ class SurveyController < ApplicationController
     @group = current_user.groups.find_by(id: params[:id])
     redirect_to groups_path, alert: "グループが見つかりませんでした。" and return if @group.nil?
 
-    @area = params[:area]
-    @budget_code = params[:budget_code]
-    @budget_options = HotpepperClient::BUDGET_OPTIONS
+    @ranked_categories = RecommendScore.recommend_for_group(@group).first(3)
 
-    begin
-      @recommended_restaurants = RecommendScore.recommend_restaurants_for_group(
-        @group, 6, area: @area, budget_code: @budget_code
-      )
-    rescue HotpepperClient::ApiError => e
-      flash.now[:alert] = "飲食店検索でエラーが発生しました: #{e.message}"
-      @recommended_restaurants = []
+    @conditions = search_conditions
+    @recommended_restaurants = nil
+    if location_given?(@conditions)
+      begin
+        @recommended_restaurants = RecommendScore.recommend_restaurants_for_group(@group, @conditions)
+      rescue HotpepperClient::ApiError => e
+        flash.now[:alert] = "飲食店検索でエラーが発生しました: #{e.message}"
+        @recommended_restaurants = []
+      end
     end
   end
 
@@ -69,12 +82,16 @@ class SurveyController < ApplicationController
     @keyword = params[:keyword]
     @categories = Category.order(:id)
     @selected_genre_codes = Array(params[:genre_codes]).reject(&:blank?)
+    @budget_code = params[:budget_code].presence
     @searched = @keyword.present? || @selected_genre_codes.any?
     @no_exact_match = false
 
     if @searched
       begin
-        @restaurants = HotpepperClient.import_and_search(keyword: @keyword.presence, genre_codes: @selected_genre_codes)
+        @restaurants = HotpepperClient.import_and_search(
+          keyword: @keyword.presence, genre_codes: @selected_genre_codes, budget_code: @budget_code,
+          count: @selected_genre_codes.size > 1 ? 10 : 20 # 複数ジャンルはジャンルごとに問い合わせるので1ジャンルあたりを減らす
+        )
       rescue HotpepperClient::ApiError => e
         flash.now[:alert] = "飲食店検索でエラーが発生しました: #{e.message}"
         @restaurants = []
@@ -101,12 +118,16 @@ class SurveyController < ApplicationController
   end
 
   def restaurant
-    @restaurant = Restaurant.includes(:category, :reviews).find_by(id: params[:id])
+    @restaurant = Restaurant.includes(:category, reviews: :user).find_by(id: params[:id])
     redirect_to search_path, alert: "飲食店が見つかりませんでした。" and return if @restaurant.nil?
+
+    @my_review = @restaurant.reviews.find { |review| review.user_id == current_user.id }
+    @last_visit = current_user.visit_histories.where(restaurant: @restaurant).order(visited_on: :desc).first
   end
 
   def visit_histories
-    @visit_histories = current_user.visit_histories.includes(:restaurant).order(visited_on: :desc)
+    @visit_histories = current_user.visit_histories.includes(restaurant: :category).order(visited_on: :desc, id: :desc)
+    @reviews_by_restaurant_id = current_user.reviews.index_by(&:restaurant_id)
   end
 
   def visit_history
@@ -114,5 +135,21 @@ class SurveyController < ApplicationController
     redirect_to visit_histories_path, alert: "訪問履歴が見つかりませんでした。" and return if @visit_history.nil?
 
     @review = current_user.reviews.find_by(restaurant_id: @visit_history.restaurant_id)
+  end
+
+  private
+
+  # 検索条件フォーム（survey/_search_conditions）の値を、HotpepperClient.search に渡せる形にまとめる
+  def search_conditions
+    {
+      keyword: params[:area].to_s.strip.presence,
+      budget_code: params[:budget_code].presence,
+      features: Array(params[:features]).reject(&:blank?),
+      time: params[:time].presence
+    }
+  end
+
+  def location_given?(conditions)
+    conditions[:keyword].present?
   end
 end

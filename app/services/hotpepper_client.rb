@@ -6,7 +6,7 @@ require "json"
 class HotpepperClient
   ENDPOINT = URI("https://webservice.recruit.co.jp/hotpepper/gourmet/v1/")
 
-  # HotPepper予算マスタAPIから取得した実際のコード（2026年10月時点）
+  # HotPepper予算マスタAPIから取得した実際のコード　https://webservice.recruit.co.jp/hotpepper/budget/v1/?key=sample
   BUDGET_OPTIONS = [
     [ "～1000円", "B010" ],
     [ "1001～1500円", "B011" ],
@@ -17,36 +17,72 @@ class HotpepperClient
     [ "5001円～", "B015" ]
   ].freeze
 
+  # こだわり条件（HotPepperのパラメータ名 => 画面の表示名）。指定するとその条件を満たす店だけに絞る
+  FEATURE_OPTIONS = [
+    [ "個室あり", "private_room" ],
+    [ "禁煙席あり", "non_smoking" ],
+    [ "飲み放題", "free_drink" ],
+    [ "食べ放題", "free_food" ]
+  ].freeze
+
+  # 時間帯（HotPepperには任意の時刻で絞る機能が無いため、用意されている2種類のフラグを使う）
+  TIME_OPTIONS = [
+    [ "指定なし", "" ],
+    [ "ランチ営業あり", "lunch" ],
+    [ "23時以降も営業", "midnight" ]
+  ].freeze
+
   class ApiError < StandardError; end
 
   # HotPepperを検索し、結果をRestaurantとしてキャッシュ保存したうえで、
   # 今回の検索結果の並び順のまま返す（一覧表示にはこの戻り値をそのまま使う）
-  def self.import_and_search(keyword: nil, genre_codes: [], budget_code: nil, count: 20)
-    shops = search(keyword: keyword, genre_codes: genre_codes, budget_code: budget_code, count: count)
+  def self.import_and_search(count: 20, **conditions)
+    shops = search(count: count, **conditions)
     shops.map { |shop| upsert_restaurant(shop) }
   end
 
-  # HotPepperグルメサーチAPIを直接呼び出し、店舗情報の配列（APIの生データ）を返す
-  # genre_codesが複数指定された場合、APIには絞り込みをかけずに取得し、こちら側でフィルタする
-  # （HotPepper側のgenreパラメータは1コードのみ指定可能なため）
-  # keywordには店名・エリア名どちらも指定できる（HotPepper側があいまい検索してくれる）
-  def self.search(keyword: nil, genre_codes: [], budget_code: nil, count: 20)
-    api_key = Rails.application.credentials.dig(:hotpepper, :api_key)
-    raise ApiError, "HotPepper APIキーが設定されていません（credentials:edit で hotpepper.api_key を設定してください）" if api_key.blank?
-
+  # HotPepperグルメサーチAPIを呼び出し、店舗情報の配列（APIの生データ）を返す
+  # ・keyword   : 店名・エリア名など（HotPepper側があいまい検索してくれる）
+  # ・features  : FEATURE_OPTIONSのパラメータ名の配列
+  # ・time      : TIME_OPTIONSのパラメータ名
+  # ・genre_codes が複数の場合はジャンルごとに問い合わせて結果をまとめる
+  #   （HotPepper側のgenreパラメータで確実に絞れるのは1コードずつのため）。
+  #   この場合 count は「1ジャンルあたりの件数」になる
+  def self.search(keyword: nil, genre_codes: [], budget_code: nil, features: [], time: nil, count: 20)
     genre_codes = Array(genre_codes).reject(&:blank?)
 
     params = {
-      key: api_key,
-      keyword: keyword,
-      genre: (genre_codes.first if genre_codes.size == 1),
-      budget: budget_code,
-      count: count,
-      format: "json"
-    }.compact
+      keyword: keyword.presence,
+      budget: budget_code.presence,
+      count: count
+    }
+
+    allowed_features = FEATURE_OPTIONS.map(&:last)
+    Array(features).each do |feature|
+      params[feature.to_sym] = 1 if allowed_features.include?(feature)
+    end
+
+    allowed_times = TIME_OPTIONS.map(&:last).reject(&:blank?)
+    params[time.to_sym] = 1 if allowed_times.include?(time)
+
+    if genre_codes.size <= 1
+      request(params.merge(genre: genre_codes.first))
+    else
+      shops = []
+      genre_codes.each do |code|
+        shops.concat(request(params.merge(genre: code)))
+      end
+      shops.uniq { |shop| shop["id"] }
+    end
+  end
+
+  # HotPepperへ1回問い合わせて店舗の配列を返す
+  def self.request(params)
+    api_key = Rails.application.credentials.dig(:hotpepper, :api_key)
+    raise ApiError, "HotPepper APIキーが設定されていません（credentials:edit で hotpepper.api_key を設定してください）" if api_key.blank?
 
     uri = ENDPOINT.dup
-    uri.query = URI.encode_www_form(params)
+    uri.query = URI.encode_www_form(params.merge(key: api_key, format: "json").compact)
 
     response = Net::HTTP.get_response(uri)
     raise ApiError, "HotPepper APIへのリクエストに失敗しました（status: #{response.code}）" unless response.is_a?(Net::HTTPSuccess)
@@ -57,14 +93,9 @@ class HotpepperClient
       raise ApiError, api_errors.map { |e| e["message"] }.join(" / ")
     end
 
-    shops = body.dig("results", "shop") || []
-
-    if genre_codes.size > 1
-      shops = shops.select { |shop| genre_codes.include?(shop.dig("genre", "code")) }
-    end
-
-    shops
+    body.dig("results", "shop") || []
   end
+  private_class_method :request
 
   # APIレスポンス1件をRestaurantとして保存（shop_idで重複防止、既存分も最新情報に更新）
   def self.upsert_restaurant(shop)

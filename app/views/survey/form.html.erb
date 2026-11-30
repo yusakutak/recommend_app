@@ -4,7 +4,7 @@
 </div>
 
 <div class="app-card" style="background-color:#e9f7ef;">
-  食事の好みを教えてください。あなたの好みを知ることで、より最適な飲食店をおすすめできます。
+  食事の好みを教えてください。あなたの好みを知ることで、最適な飲食店をおすすめできます。
 </div>
 
 <%= form_with url: form_path, method: :patch, local: true do %>
@@ -13,20 +13,18 @@
       <strong><%= index + 1 %>. <%= category.category %></strong>
 
       <% current_value = @preferences_by_category_id[category.id]&.preference %>
-      <div class="row" style="margin-top:10px;">
+      <div class="option-chips" style="margin-bottom:0;">
         <% SurveyController::PREFERENCE_LABELS.each do |value, label| %>
-          <div class="col-xs-12 col-sm-2">
-            <label>
-              <%= radio_button_tag "preferences[#{category.id}]", value, current_value == value %>
-              <%= label %>
-            </label>
-          </div>
+          <label class="option-chip">
+            <%= radio_button_tag "preferences[#{category.id}]", value, current_value == value %>
+            <span><%= label %></span>
+          </label>
         <% end %>
       </div>
     </div>
   <% end %>
 
   <div class="actions center">
-    <%= submit_tag "アンケート結果を保存", class: "btn btn-primary btn-lg" %>
+    <%= submit_tag "アンケート結果を保存", class: "btn btn-primary btn-lg btn-block-xs" %>
   </div>
 <% end %>

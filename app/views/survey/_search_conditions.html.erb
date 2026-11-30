@@ -1,0 +1,59 @@
+<%# 個人・グループのおすすめで共通の検索条件フォーム
+    locals: url（送信先）, conditions（コントローラの search_conditions の値）, submit_label %>
+<% detail_count = (conditions[:budget_code].present? ? 1 : 0) + conditions[:features].size + (conditions[:time].present? ? 1 : 0) %>
+
+<%= form_with url: url, method: :get, local: true do |f| %>
+  <div class="app-card">
+    <strong>エリアと条件を指定</strong>
+
+    <div class="field" style="margin-top:10px;">
+      <%= f.text_field :area, value: conditions[:keyword], placeholder: "エリア名（例: 吉祥寺、新宿）", class: "form-control",
+            style: "margin-bottom:8px;", "aria-label": "エリア" %>
+    </div>
+
+    <details <%= "open" if detail_count.positive? %>>
+      <summary class="toggle-button">
+        <span>
+          詳しい条件
+          <span class="toggle-button-note"><%= detail_count.positive? ? "#{detail_count}件指定中" : "価格帯・こだわり・時間帯" %></span>
+        </span>
+      </summary>
+
+      <strong>価格帯</strong>
+      <div class="option-chips">
+        <label class="option-chip">
+          <%= radio_button_tag :budget_code, "", conditions[:budget_code].blank?, id: "budget_none" %>
+          <span>指定なし</span>
+        </label>
+        <% HotpepperClient::BUDGET_OPTIONS.each do |label, code| %>
+          <label class="option-chip">
+            <%= radio_button_tag :budget_code, code, conditions[:budget_code] == code %>
+            <span><%= label %></span>
+          </label>
+        <% end %>
+      </div>
+
+      <strong>こだわり</strong> <small class="text-muted">（複数選択可）</small>
+      <div class="option-chips">
+        <% HotpepperClient::FEATURE_OPTIONS.each do |label, key| %>
+          <label class="option-chip">
+            <%= check_box_tag "features[]", key, conditions[:features].include?(key), id: "feature_#{key}" %>
+            <span><%= label %></span>
+          </label>
+        <% end %>
+      </div>
+
+      <strong>時間帯</strong>
+      <div class="option-chips">
+        <% HotpepperClient::TIME_OPTIONS.each do |label, key| %>
+          <label class="option-chip">
+            <%= radio_button_tag :time, key, conditions[:time].to_s == key, id: "time_#{key.presence || 'none'}" %>
+            <span><%= label %></span>
+          </label>
+        <% end %>
+      </div>
+    </details>
+
+    <%= f.submit submit_label, class: "btn btn-primary btn-block-xs", style: "margin-top:10px;" %>
+  </div>
+<% end %>

@@ -1,28 +1,64 @@
 <%= link_to "&#8592; 訪問履歴一覧".html_safe, visit_histories_path %>
 
+<% restaurant = @visit_history.restaurant %>
+<% rating_labels = { 5 => "最高", 4 => "良い", 3 => "普通", 2 => "いまいち", 1 => "悪い" } %>
+
 <div class="app-card">
-  <h1 style="text-align:left;"><%= @visit_history.restaurant.name %></h1>
-  <p class="text-muted">訪問日: <%= @visit_history.visited_on %></p>
+  <h1 style="text-align:left;"><%= link_to restaurant.name, restaurant_path(restaurant) %></h1>
+  <p class="text-muted">
+    <%= restaurant.category.category %>　訪問日: <%= @visit_history.visited_on %>
+  </p>
   <% if @review %>
-    <p><%= "★" * @review.rating %><span style="color:#ccc;"><%= "★" * (5 - @review.rating) %></span></p>
-    <p><%= @review.comment %></p>
+    <%= render "survey/review_body", review: @review %>
   <% else %>
     <p class="text-muted">まだレビューが投稿されていません。</p>
   <% end %>
 </div>
 
 <div class="app-card">
-  <strong>レビューを編集する</strong>
-  <div class="field" style="margin-top:10px;">
-    <label>評価</label><br>
-    <% 5.downto(1) do |star| %>
-      <label style="margin-right:10px;"><input type="radio" name="rating" disabled <%= "checked" if @review && star == @review.rating %>> <%= "★" * star %></label>
+  <strong><%= @review ? "レビューを編集する" : "レビューを書く" %></strong>
+
+  <%= form_with url: visit_history_review_path(@visit_history), method: :post, local: true, scope: :review do |f| %>
+    <div class="field" style="margin-top:10px;">
+      <label>総合評価 <small class="text-muted">（必須）</small></label>
+      <div class="option-chips">
+        <% 5.downto(1) do |star| %>
+          <label class="option-chip">
+            <%= f.radio_button :rating, star, checked: @review&.rating == star, required: true %>
+            <span><%= "★" * star %> <%= rating_labels[star] %></span>
+          </label>
+        <% end %>
+      </div>
+    </div>
+
+    <p class="text-muted" style="margin-bottom:5px;"><small>以下の3項目はどれも任意です。分かる項目だけ入力してください。</small></p>
+    <% Review::ASPECTS.each do |aspect, label| %>
+      <% current = @review&.aspect_rating(aspect) %>
+      <div class="field" style="border-top:1px solid #eee; padding-top:10px;">
+        <label><%= label %></label>
+        <div class="option-chips" style="margin-bottom:8px;">
+          <label class="option-chip">
+            <%= f.radio_button :"#{aspect}_rating", "", checked: current.nil?, id: "review_#{aspect}_rating_none" %>
+            <span>未評価</span>
+          </label>
+          <% 5.downto(1) do |star| %>
+            <label class="option-chip">
+              <%= f.radio_button :"#{aspect}_rating", star, checked: current == star %>
+              <span><%= "★" * star %></span>
+            </label>
+          <% end %>
+        </div>
+        <%= f.text_area :"#{aspect}_comment", value: @review&.aspect_comment(aspect), rows: 2,
+              maxlength: Review::COMMENT_MAX_LENGTH, class: "form-control",
+              placeholder: { taste: "例: 味付けが濃いめでご飯が進む", speed: "例: 注文から10分ほどで出てきた", atmosphere: "例: 落ち着いていて会話しやすい" }[aspect] %>
+      </div>
     <% end %>
-  </div>
-  <div class="field">
-    <label>コメント</label>
-    <textarea class="form-control" rows="3" disabled><%= @review&.comment %></textarea>
-  </div>
-  <button class="btn btn-primary" disabled>レビューを更新</button>
-  <p class="text-muted" style="margin-top:5px;"><small>※ レビュー投稿・編集機能は今後実装予定です。</small></p>
+
+    <p class="text-muted"><small>
+      レビューは<strong>あなたへのおすすめ</strong>にだけ反映されます。<br>
+      ★4・5：「<%= restaurant.category.category %>」の店が出やすくなる／★3：変化なし／★1・2：出にくくなる
+    </small></p>
+
+    <%= f.submit(@review ? "レビューを更新" : "レビューを投稿", class: "btn btn-primary btn-block-xs") %>
+  <% end %>
 </div>

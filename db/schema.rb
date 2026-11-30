@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_10_09_232924) do
+ActiveRecord::Schema[8.0].define(version: 2026_11_30_140000) do
   create_table "categories", force: :cascade do |t|
     t.string "category"
     t.datetime "created_at", null: false
@@ -78,10 +78,16 @@ ActiveRecord::Schema[8.0].define(version: 2026_10_09_232924) do
     t.integer "user_id", null: false
     t.integer "restaurant_id", null: false
     t.integer "rating"
-    t.text "comment"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "taste_rating"
+    t.integer "speed_rating"
+    t.integer "atmosphere_rating"
+    t.text "taste_comment"
+    t.text "speed_comment"
+    t.text "atmosphere_comment"
     t.index ["restaurant_id"], name: "index_reviews_on_restaurant_id"
+    t.index ["user_id", "restaurant_id"], name: "index_reviews_on_user_id_and_restaurant_id", unique: true
     t.index ["user_id"], name: "index_reviews_on_user_id"
   end
 
@@ -94,8 +100,10 @@ ActiveRecord::Schema[8.0].define(version: 2026_10_09_232924) do
     t.datetime "remember_created_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "user_code", null: false
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["reset_password_token"], name: "index_users_on_reset_password_token", unique: true
+    t.index ["user_code"], name: "index_users_on_user_code", unique: true
   end
 
   create_table "visit_histories", force: :cascade do |t|

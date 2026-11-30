@@ -9,5 +9,6 @@ class UsersController < ApplicationController
     end
 
     @preferences = @user.preferences.includes(:category).order(preference: :desc)
+    @adjustments = RecommendScore.review_adjustments(@user)
   end
 end

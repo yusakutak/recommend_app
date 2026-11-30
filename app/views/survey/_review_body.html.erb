@@ -1,0 +1,24 @@
+<%# レビュー1件の表示（総合★＋味・スピード・雰囲気）。locals: review %>
+<p style="font-size:1.3em; margin-bottom:4px;">
+  <%= "★" * review.rating %><span style="color:#ccc;"><%= "★" * (5 - review.rating) %></span>
+</p>
+<% if review.any_aspect? %>
+  <table class="table table-condensed" style="margin-bottom:0;">
+    <% Review::ASPECTS.each do |aspect, label| %>
+      <% rating = review.aspect_rating(aspect) %>
+      <% comment = review.aspect_comment(aspect) %>
+      <% next if rating.nil? && comment.blank? %>
+      <tr>
+        <th style="width:80px; white-space:nowrap;"><%= label %></th>
+        <td>
+          <% if rating %>
+            <span style="white-space:nowrap;"><%= "★" * rating %><span style="color:#ccc;"><%= "★" * (5 - rating) %></span></span>
+          <% end %>
+          <% if comment.present? %>
+            <br><%= comment %>
+          <% end %>
+        </td>
+      </tr>
+    <% end %>
+  </table>
+<% end %>

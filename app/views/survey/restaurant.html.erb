@@ -6,14 +6,24 @@
   <div class="app-card-thumb" style="height:200px; font-size:4em;">
     <% if @restaurant.image_url.present? %>
       <%= image_tag @restaurant.image_url, alt: @restaurant.name %>
-    <% else %>
-      &#127860;
     <% end %>
   </div>
   <h1 style="text-align:left;"><%= @restaurant.name %></h1>
-  <p><%= @restaurant.category.category %>　&#128205; <%= @restaurant.address %></p>
+  <p><%= @restaurant.category.category %>　<%= @restaurant.address %></p>
   <% if detail[:catch].present? %>
     <p class="text-muted"><em>“<%= detail[:catch] %>”</em></p>
+  <% end %>
+
+  <%= button_to "この店に行った（レビューを書く）", restaurant_visit_path(@restaurant), method: :post,
+        class: "btn btn-primary btn-block-xs", form: { style: "margin-top:10px;" } %>
+  <% if @last_visit %>
+    <small class="text-muted">
+      前回の訪問: <%= @last_visit.visited_on %>
+      <% if @my_review %>
+        　あなたの評価: <%= "★" * @my_review.rating %>
+        （<%= link_to "編集", visit_history_path(@last_visit) %>）
+      <% end %>
+    </small>
   <% end %>
 </div>
 
@@ -70,8 +80,12 @@
   <% if @restaurant.reviews.empty? %>
     <p class="text-muted">まだレビューがありません。</p>
   <% else %>
-    <% @restaurant.reviews.each do |review| %>
-      <p><%= "★" * review.rating %> <%= review.comment %></p>
+    <% @restaurant.reviews.sort_by(&:updated_at).reverse_each do |review| %>
+      <div style="margin-bottom:10px;">
+        <strong><%= review.user.name %></strong>
+        <small class="text-muted">@<%= review.user.user_code %></small>
+        <%= render "survey/review_body", review: review %>
+      </div>
     <% end %>
   <% end %>
 </div>

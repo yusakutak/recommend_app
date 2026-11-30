@@ -8,14 +8,24 @@
 <% if @preferences.empty? %>
   <p class="text-muted">まだアンケートの回答がありません。</p>
 <% else %>
+  <p class="text-muted"><small>アンケートの回答に、お店のレビュー（★4・5で上昇、★1・2で低下）を反映した値です。</small></p>
   <% @preferences.each do |preference| %>
+    <% base = preference.preference * 20 %>
+    <% adjustment = @adjustments[preference.category_id].to_i %>
+    <%# 「嫌い・アレルギー」(1)はおすすめ対象外だが、表示はアンケートの値のまま %>
+    <% rate = RecommendScore.rate_for_preference(preference, adjustment) || base %>
     <div class="preference-bar-row">
       <div class="preference-bar-label">
         <span><%= preference.category.category %></span>
-        <span><%= preference.preference * 20 %>%</span>
+        <span>
+          <% if adjustment != 0 && preference.preference > 1 %>
+            <small class="text-muted">アンケート <%= base %>% →</small>
+          <% end %>
+          <%= rate %>%
+        </span>
       </div>
       <div class="preference-bar-track">
-        <div class="preference-bar-fill" style="width: <%= preference.preference * 20 %>%;"></div>
+        <div class="preference-bar-fill" style="width: <%= rate %>%;"></div>
       </div>
     </div>
   <% end %>

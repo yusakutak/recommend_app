@@ -71,16 +71,23 @@ class RecommendScore
 
   # グループ向け：論文第4章の計算式 R(G,c) = A_c / (1 + σ_c) で
   # 1つのジャンル分のスコアを計算する（最小不幸度フィルタに該当する場合は0）
-  def self.group_score_for_category(members, category)
+  #
+  # 各メンバーのスコアは「レビュー補正込みのマッチ率 ÷ 20」（1〜5段階に戻した値）
+  #   ・レビューが無ければアンケートの回答そのまま（例：4 → 4.0）
+  #   ・★5のレビューで+10ポイント → +0.5（例：4 → 4.5）、★1で-10ポイント → -0.5
+  # adjustments_by_user_id：{ ユーザーID => review_adjustments の結果 }（省略時はレビュー補正なし）
+  def self.group_score_for_category(members, category, adjustments_by_user_id = {})
     scores = []
 
     members.each do |member|
       preference = member.preference_for(category)
-      return 0 if preference.nil?
-      scores << preference.preference
+      adjustment = adjustments_by_user_id.fetch(member.id, {})[category.id]
+      rate = rate_for_preference(preference, adjustment)
+      # 最小不幸度フィルタ：誰か1人でも未回答、または「嫌い・アレルギー（1）」なら候補にしない
+      # （レビューで★5を付けていても、アンケートで1と答えたジャンルは除外したまま）
+      return 0 if rate.nil?
+      scores << rate / 20.0
     end
-
-    return 0 if scores.min <= 1
 
     sum = 0
     scores.each do |score|
@@ -105,8 +112,11 @@ class RecommendScore
     members = group.users
     results = []
 
+    # 各メンバーのレビュー補正を、ジャンルごとに計算し直さないよう最初に1回だけ求めておく
+    adjustments_by_user_id = members.to_h { |member| [ member.id, review_adjustments(member) ] }
+
     Category.all.each do |category|
-      score = group_score_for_category(members, category)
+      score = group_score_for_category(members, category, adjustments_by_user_id)
       if score > 0
         results << [category, score]
       end

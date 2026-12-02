@@ -13,4 +13,5 @@
 *.drawio
 ER.xml
 *.md
+/docs/
 中間発表スライド.html

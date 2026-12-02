@@ -1,6 +1,6 @@
 # レビュー（★1〜5とコメント）の投稿・更新
 # 1人1店につき1件。すでにレビューがあれば上書きする
-# 投稿したレビューは RecommendScore.review_adjustments で、その本人の今後のおすすめに反映される
+# 投稿したレビューは RecommendScore.review_adjustments で、その本人の今後のおすすめ（個人・所属グループ）に反映される
 class ReviewsController < ApplicationController
   before_action :authenticate_user!
 

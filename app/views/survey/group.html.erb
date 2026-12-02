@@ -12,7 +12,7 @@
   <p class="text-muted">メンバー全員が回答済みで、誰も「嫌い」にしていないジャンルがまだありません。メンバー全員にアンケートへの回答をお願いしてください。</p>
 <% else %>
   <p class="text-muted">
-    みんなの好みが近いジャンル：
+    みんなの好みが近いジャンル（アンケートとレビューから計算）：
     <% @ranked_categories.each_with_index do |(category, score), index| %>
       <strong><%= index + 1 %>. <%= category.category %></strong>（スコア <%= score.round(2) %>）
     <% end %>

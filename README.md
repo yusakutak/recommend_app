@@ -18,12 +18,14 @@
 - `vendor/` — 外部ライブラリを手動で置く場所（現状未使用）
 - `node_modules/` — JavaScript系パッケージの実体（yarn/npmでインストールされたもの）
 - `.github/` — GitHub Actions（CI、自動テスト実行）の設定
-- `.kamal/` — Kamalというデプロイツールの設定・フックスクリプト
+- `deploy/` — 本番サーバー（Google Compute Engine）用の構成・スクリプト（詳細は下の「本番環境とデプロイ」参照）
+- `.kamal/` — Kamalというデプロイツールの設定・フックスクリプト（※現在の本番デプロイでは未使用）
 - `.ruby-lsp/` — エディタのRuby言語サーバーのキャッシュ。消しても自動で再生成される
 - `.json/` — Claude Code（AIアシスタント）のローカル権限設定置き場
 - `Gemfile` / `Gemfile.lock` — 使用しているRubyのgem（ライブラリ）の一覧とバージョン固定情報
 - `package.json` / `yarn.lock` — 使用しているJS系パッケージの一覧とバージョン固定情報
 - `Dockerfile` / `.dockerignore` — 本番環境用のDockerイメージ定義
+- `.gcloudignore` — Cloud Buildにソースを送るとき、送らないファイル（`master.key`・`deploy/.env`・資料類など）の一覧
 - `config.ru` — Rackサーバー起動用の設定ファイル（通常は触らない）
 - `Rakefile` — rakeコマンドの読み込み設定（通常は触らない）
 - `Guardfile` — ファイル変更を監視して自動でテストを実行する`guard`の設定
@@ -116,9 +118,9 @@ erDiagram
 
     USERS {
         bigint id PK
-        string name
+        string user_code "画面に表示するユーザーID、重複不可・変更不可"
         string email "ログインID、重複不可"
-        string encrypted_password "Deviseが自動管理"
+        string encrypted_password "Deviseが自動管理（bcryptでハッシュ化）"
     }
 
     CATEGORIES {
@@ -210,6 +212,224 @@ erDiagram
 | `/restaurants/:id` | `survey#restaurant` | 飲食店詳細 |
 | `/visit_histories`, `/visit_histories/:id` | `survey#visit_histories` / `visit_history` | 訪問履歴一覧・詳細 |
 | `/users/:id` | `users_controller#show` | 他ユーザーの嗜好パラメータ閲覧（フレンドのみ） |
+
+## 🚀 本番環境とデプロイ
+
+### 本番環境の構成
+
+- **URL**: https://136-87-74-166.sslip.io
+  - `sslip.io` は「IPアドレスをそのままドメイン名として使える」無料サービス。独自ドメインなしでHTTPS証明書を取得するために使っている
+- **サーバー**: Google Compute Engine の VM `recommend-app`（`us-west1-b`、e2-micro、Ubuntu 24.04）
+  - 外部IP `136.87.74.166` は静的IP（`recommend-app-ip`）として予約済み。VMを再起動してもIP（＝URL）は変わらない
+  - メモリが1GBしかないため、2GBのスワップを作成している
+- **イメージのビルド**: Cloud Build でビルドし、Artifact Registry（`us-west1-docker.pkg.dev/project-903d22fa-dae8-4728-980/recommend-app/app`）に保存
+  - e2-micro上でビルドすると30分以上かかるため、ビルドはクラウド側で行い、VMは完成したイメージを取得して動かすだけにしている
+- **VM上で動くコンテナ**（`deploy/compose.yml`）
+
+```mermaid
+flowchart LR
+    U[ブラウザ] -- "HTTPS (443)" --> C["caddy<br>HTTPS終端・証明書自動更新"]
+    U -- "HTTP (80)" --> C
+    C -- "HTTPSへリダイレクト" --> U
+    C -- "内部ネットワーク" --> A["app<br>Rails (Puma + Thruster)<br>Solid Queue同居"]
+    A --> V[("Dockerボリューム app_storage<br>SQLite: production*.sqlite3")]
+```
+
+  - `caddy` … インターネットからの入口。Let's Encryptの証明書を自動取得・自動更新し、`app`へ中継する
+  - `app` … Railsアプリ本体。外部にポートを公開しておらず、`caddy`経由でしかアクセスできない
+  - DB（SQLite）はDockerボリューム `app_storage` に保存されるので、イメージを入れ替えても消えない
+
+### 秘密情報の置き場所
+
+| 値 | 置き場所 | 説明 |
+|---|---|---|
+| `RAILS_MASTER_KEY` | VMの `~/recommend_app/deploy/.env` | `config/master.key` の中身。credentials（HotPepper APIキー）の復号に使う |
+| `SECRET_KEY_BASE` | 同上 | ログインCookie等の署名用。credentialsに入っていないため環境変数で渡している。**変えると全員ログアウトされるので変更しない** |
+| `APP_DOMAIN` | 同上 | `136-87-74-166.sslip.io`。HTTPS証明書の取得と、受け付けるHostの制限に使う |
+
+- `deploy/.env` はGitにもCloud Buildにも送られない（`.gitignore`・`.gcloudignore`で除外）。権限は所有者のみ読み書き可（600）
+- 書式は `deploy/.env.example` を参照
+
+### 初回セットアップで実行したこと（記録）
+
+すべて手元PCの `gcloud` CLI から実行した。
+
+1. **ファイアウォール**: 80/443番を開けるルールを作成（VMに付いている `http-server` / `https-server` タグが対象）
+   ```
+   gcloud compute firewall-rules create allow-http-https --network default --allow tcp:80,tcp:443 --target-tags http-server,https-server --source-ranges 0.0.0.0/0
+   ```
+2. **静的IP**: VMの外部IPを静的IPに昇格
+   ```
+   gcloud compute addresses create recommend-app-ip --addresses 136.87.74.166 --region us-west1
+   ```
+3. **Cloud Build / Artifact Registry**: APIを有効化し、イメージ置き場を作成
+   ```
+   gcloud services enable cloudbuild.googleapis.com artifactregistry.googleapis.com
+   gcloud artifacts repositories create recommend-app --repository-format docker --location us-west1
+   ```
+4. **権限**: VM・Cloud Buildが使うサービスアカウント（`136645638671-compute@developer.gserviceaccount.com`）に、イメージ取得権限（`roles/artifactregistry.reader`）とビルド権限（`roles/cloudbuild.builds.builder`）を付与
+5. **VMの準備**: SSHで入り、リポジトリを取得して初期設定スクリプトを実行
+   ```
+   gcloud compute ssh recommend-app --zone us-west1-b
+   git clone -b recommend_app https://github.com/yusakutak/recommend_app.git ~/recommend_app
+   cd ~/recommend_app
+   bash deploy/setup_server.sh   # スワップ作成・Docker導入・Artifact Registry認証・毎日のDBバックアップ設定
+   cp deploy/.env.example deploy/.env && nano deploy/.env   # 秘密情報を記入（SECRET_KEY_BASE は openssl rand -hex 64 で生成）
+   chmod 600 deploy/.env
+   ```
+6. 下の「通常のデプロイ手順」で初回起動
+
+### 通常のデプロイ手順（コードを更新したとき）
+
+1. **手元PC**（リポジトリ直下）でイメージをビルド（3〜4分）
+   ```
+   gcloud builds submit --region us-west1 --tag us-west1-docker.pkg.dev/project-903d22fa-dae8-4728-980/recommend-app/app:latest .
+   ```
+   - 送信されるのは手元の作業ディレクトリの中身（コミット前の変更も含まれる）。デプロイ前にコミット・pushしておくこと
+   - 今回は速度優先で `--machine-type e2-highcpu-8` を付けて実行した（1回数円〜十数円）。付けなければ無料枠（1日120分）の範囲で、少し時間がかかる
+2. **VM上**で最新イメージを取得して入れ替え
+   ```
+   gcloud compute ssh recommend-app --zone us-west1-b
+   cd ~/recommend_app && git pull
+   docker compose -f deploy/compose.yml --env-file deploy/.env pull
+   docker compose -f deploy/compose.yml --env-file deploy/.env up -d
+   ```
+   - コンテナ起動時に `db:prepare` が走るので、**マイグレーションは自動で適用される**
+   - DBの列を消すなど元に戻せない変更を含むときは、先に `bash deploy/backup_db.sh` でバックアップを取っておく
+3. **確認**: ブラウザで https://136-87-74-166.sslip.io を開く。おかしいときはログを見る
+   ```
+   docker compose -f deploy/compose.yml --env-file deploy/.env logs --tail 50 app
+   ```
+
+### バックアップ
+
+- 毎日3時（UTC）に `deploy/backup_db.sh` がcronで実行され、VMの `~/backups/` にDBのコピーを保存する（14日分を保持、所有者のみ読める権限）
+- 手動バックアップ: VM上で `bash ~/recommend_app/deploy/backup_db.sh`
+- バックアップはVM内にしかないため、VM自体を削除すると一緒に消える点に注意
+
+### デプロイ時に起きた問題と対処（記録）
+
+| 症状 | 原因 | 対処 |
+|---|---|---|
+| VM上のビルドが30分以上終わらない | e2-microのCPUが非力で、本番に不要なテスト用gemまで入れていた | ビルドをCloud Buildに移し、`Dockerfile`の`BUNDLE_WITHOUT`を`development:test`に変更 |
+| `Missing secret_key_base` で起動しない | credentialsに`secret_key_base`が入っていなかった | `SECRET_KEY_BASE`を生成して`deploy/.env`から環境変数で渡すようにした |
+| 起動直後にアプリが落ちる（`Solid Queue has gone away`） | Solid QueueはDB接続を5本使うが、接続数の上限（`RAILS_MAX_THREADS`）が3だった | `RAILS_MAX_THREADS`を5に変更 |
+| `setup_server.sh` が途中で止まる | crontabが空だと`crontab -l`が失敗し、`set -e`で終了していた | `\|\| true` で失敗しても続行するよう修正 |
+
+## 🔒 セキュリティ対策と点検結果
+
+### アプリで行っている対策
+
+- **パスワード**: Deviseによりbcrypt（コスト12）でハッシュ化して保存。平文はどこにも保存されない
+- **SQLインジェクション**: ユーザーの入力はすべてプレースホルダ（`?`）やハッシュ条件でActive Recordに渡しており、文字列連結でSQLを組み立てている箇所はない
+- **XSS**: ERBの自動エスケープを使用。`html_safe`は固定文字列（矢印記号）にしか使っていない
+- **他人のデータへのアクセス制限**: 訪問履歴・レビュー・グループは`current_user`経由でしか取得しない。他ユーザーの嗜好プロファイルはフレンドのみ閲覧可
+- **フレンド申請の承認**: 申請を「受けた側」しか承認できない（以前は申請した側が自分で承認でき、勝手にフレンドになって相手の嗜好を見られる穴があったため修正。`test/integration/friend_request_security_test.rb`でテスト）
+- **総当たり対策**: ログインは同一IPから3分間に10回、新規登録は1時間に10回まで（Rails 8の`rate_limit`）
+- **メールアドレスの存在確認対策**: Deviseの`paranoid`モードで、パスワード再設定画面から「そのメールアドレスが登録済みか」が分からないようにしている
+- **不要な個人情報を持たない**: 登録時の「名前」は使っていなかったため、入力欄とDBの列ごと削除した（表示はユーザーIDに統一）
+- **入力値の検証**: アンケートの回答は1〜5、レビューの★は1〜5、コメントは200文字以内のみ保存
+- **通信**: HTTPSのみ（HTTPはHTTPSへリダイレクト、HSTS有効）。`force_ssl`で安全なCookieのみ使用
+- **Hostヘッダの制限**: `APP_DOMAIN`宛てのリクエストしか受け付けない（`config/environments/production.rb`）
+- **ログ**: パスワード・メールアドレス・トークン等はログに出さない（`config/initializers/filter_parameter_logging.rb`）
+
+### サーバーで行っている対策
+
+- 外部に開いているポートは 22（SSH）・80・443 のみ。Railsのコンテナは外部に直接公開していない
+- SSHは鍵認証のみ（パスワードログイン無効）
+- OSのセキュリティ更新は `unattended-upgrades` で自動適用
+- 秘密情報（`deploy/.env`）とDBバックアップは所有者のみ読める権限
+
+### 点検結果（2026-12-02 実施）
+
+| 点検項目 | 結果 |
+|---|---|
+| 静的解析（Brakeman 7.0.2） | SQLインジェクション・XSS等の警告 **0件**（Ruby 3.2のサポート終了の警告のみ） |
+| 自動テスト | 16件すべて成功 |
+| 秘密ファイルへの外部アクセス（`/.env`、`/deploy/.env`、`/.git/config`、`/config/master.key`、`/config/credentials.yml.enc`、`/storage/production.sqlite3`、`/log/production.log`、`/rails/info/routes` など） | すべて **404**（取得不可） |
+| 未ログインで他人のページ（`/users/1` など） | ログイン画面へリダイレクト |
+| アプリへの自動スキャン | `/.env`・`/.DS_Store`・`/graphql`・`/api/gql`などを狙うボットのアクセスは来ているが、すべて404でありデータは返していない |
+| 不正なアカウント作成 | 本番DBのユーザーは本人の1件のみ |
+| SSHへの不正ログインの試み | 約2日間（11/30〜12/2）で**約2,250回・421個のIPアドレス**から（`root`・`admin`・`debian`・`user`などで総当たり）。パスワードログインが無効なため **すべて失敗**（数え方は下の「SSHへの不正ログインの数え方」参照） |
+| SSHのログイン成功履歴 | 本人のPCとGoogle CloudコンソールのブラウザSSHからのみ |
+
+**結論: 点検時点で、不正アクセスやユーザー情報の流出は確認されず、問題はない。** インターネットに公開したサーバーには常にボットの自動スキャンが来るが、上記の対策ですべて弾けている。
+
+### なぜ怪しいアクセスに404が返るのか（「検知」しているわけではない）
+
+このアプリは、怪しいアクセスを見張って判定する仕組み（WAFや侵入検知システム）は**入れていない**。それでも秘密ファイルが取られないのは、「許可したものしか返さない」作りになっているから。「悪いものを見つけて止める」（ブラックリスト）のではなく、「決めたもの以外は存在しない扱い」（ホワイトリスト）になっている。
+
+```mermaid
+flowchart LR
+    B["ボット<br>GET /.env"] --> C["caddy<br>（入口）"]
+    C --> T["Rails（静的ファイル）<br>public/ に同名ファイルがあれば返す"]
+    T -- "public/ に無い" --> R["Rails（ルーティング）<br>config/routes.rb に<br>定義されたURLか？"]
+    R -- "定義されていない" --> N["404 Not Found"]
+    R -- "定義されている" --> A["ログイン確認・<br>本人/フレンドか確認"]
+```
+
+1. **秘密ファイルはそもそも本番のイメージに入っていない**
+   `config/master.key`・`deploy/.env`・`.git/`・`log/`・`storage/`（DB）は `.dockerignore` と `.gcloudignore` で除外しているので、Cloud Buildに送られず、本番のDockerイメージにも含まれない。中に無いものは取りようがない
+2. **ファイルとして返すのは `public/` フォルダの中身だけ**
+   中身はエラーページ（`404.html`など）・アイコン・`robots.txt`と、ビルド時に作られるCSS/JS（`public/assets`）だけで、公開して問題ないものしか置いていない。`config/` や `db/` のようなフォルダをURLで直接読む仕組みは無い
+3. **それ以外のURLは `config/routes.rb` に書いたものしか受け付けない**
+   `/.env` や `/wp-admin` のようなURLはどこにも定義されていないので、Railsが「そんなページは無い」と判断して404を返す。どんなURLが来ても、定義済みの画面以外には進めない
+4. **定義済みのURLでも、ログインと権限を確認する**
+   `/users/1` などはログインしていなければログイン画面へリダイレクト。ログインしていても、フレンドでなければ他人の嗜好は見られない
+5. **DBは外から直接つながらない**
+   SQLiteはアプリの中のファイルなので、MySQLのように外部から接続できるポートを持たない。Railsのコンテナもインターネットに直接公開しておらず、caddy経由でしか届かない
+
+### SSHへの不正ログインの数え方
+
+VM上でSSHのログ（systemdのjournal）を集計した。手順は以下。
+
+```
+gcloud compute ssh recommend-app --zone us-west1-b
+sudo journalctl -u ssh --since "3 days ago" --no-pager > /tmp/ssh.log
+
+grep -c 'Invalid user' /tmp/ssh.log                         # 存在しないユーザー名での試行 → 1,261回
+grep -cE '(Connection closed|Disconnected) by authenticating user' /tmp/ssh.log
+                                                             # root等の実在するユーザー名での試行 → 990回（うちroot 784回）
+grep -c 'Failed password' /tmp/ssh.log                       # パスワードが試された回数 → 0回
+grep -c 'Accepted' /tmp/ssh.log                              # ログイン成功 → 本人の操作のみ
+grep -oE 'Invalid user [^ ]+' /tmp/ssh.log | awk '{print $3}' | sort | uniq -c | sort -rn | head
+                                                             # 狙われたユーザー名ランキング（admin 379回、debian 114回…）
+```
+
+- 合計 **約2,250回**（1,261＋990）、攻撃元のIPアドレスは **421個**。VMを作った11/30から約2日間の数字
+- `Failed password` が0回なのは、サーバーがパスワードによるログインを最初から受け付けていない（鍵認証のみ）ため。ボットは「鍵を持っていない」時点で門前払いされ、パスワードを試す段階にすら進めていない
+- 成功したログイン（`Accepted`）は、接続元のIPアドレスとユーザー名を1件ずつ確認し、本人のPC（gcloud）とGoogle CloudコンソールのブラウザSSHからのものだけだと確かめた
+- これは特定の誰かに狙われているわけではなく、インターネット上の全IPアドレスを片っ端から試すボットによるもの。公開サーバーならどこでも起きる
+- ※最初の点検では「約4,000件」と記録したが、これは1回の試行で複数行出るログの**行数**を数えていたため。試行回数として数え直したのが上の数字
+
+アプリ側の不審なアクセスは、Railsのリクエストログ（`docker compose ... logs app`）から、URL・応答コード・接続元IPを集計して確認した。`/.env` や `/config/master.key` のような怪しいURLに200（成功）を返したものが**1件も無い**ことを確かめている。
+
+### なぜ今はCloudflareを使わなくて大丈夫なのか
+
+Cloudflareは主に「大量アクセス（DDoS）からサーバーを守る」「怪しいリクエストを手前で止める（WAF）」「サーバーのIPアドレスを隠す」ためのサービス。現状これらが無くても困らない理由は以下。
+
+| Cloudflareが守ってくれること | 今の状態 |
+|---|---|
+| 怪しいURL・攻撃パターンを手前で止める（WAF） | 上の「なぜ404が返るのか」のとおり、そもそもアプリ側に取られて困る入口が無い。SQLインジェクション・XSSも静的解析で0件 |
+| パスワード総当たりを止める | ログイン・登録にRails側で回数制限を入れ済み |
+| DDoS（大量アクセスでサーバーを落とす攻撃）を防ぐ | 防げない。ただ、卒論・ゼミ用の小規模アプリが狙われる可能性は低く、落ちてもデータは消えず、再起動すれば戻る。DDoSで一番の実害になりやすい「通信料金の急増」は、GCPの予算アラートを設定済みなのでメールで気づける（※GCPの予算は通知のみで、自動で課金を止めるものではない） |
+| サーバーのIPアドレスを隠す | 隠せていない。ただ、IPを知られても上記の対策で中には入れない |
+| HTTPS化 | Caddy＋Let's Encryptで対応済み |
+
+逆に、今Cloudflareを入れるには次の手間とコストがかかる。
+
+- **独自ドメインが必要**（年1,000〜2,000円程度）。今の `sslip.io` のURLではCloudflareを間に挟めない
+- IPアドレスはすでにボットに知られているので、効果を出すには「Cloudflare経由以外のアクセスをファイアウォールで遮断する」設定まで必要
+- HTTPS証明書の取り方（Caddyの設定）も変更が必要
+
+**導入を考えるタイミング**: 独自ドメインで一般公開して知らない人が使い始めたとき、実際にアクセス集中でサーバーが落ちるようになったとき、ボットによる大量登録などの被害が出たとき。
+
+### 今後の課題
+
+- **Rubyのバージョンアップ**: Ruby 3.2は2026年3月でサポートが終了しており、セキュリティ修正が出なくなっている。3.3以降への更新が望ましい
+- **独自ドメインとCloudflare**: 一般公開して利用者が増える場合は、独自ドメインを取得してCloudflare（無料プラン）経由にすると、DDoS対策やサーバーIPの秘匿ができる
+- **バックアップの外部保存**: 現在バックアップはVM内のみ。Cloud Storageなど別の場所にも保存するとより安全
+- **メール送信**: SMTPを設定していないため、パスワード再設定メールは届かない
 
 ---
 

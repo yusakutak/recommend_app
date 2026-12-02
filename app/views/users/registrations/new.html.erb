@@ -4,19 +4,14 @@
   <%= render "users/shared/error_messages", resource: resource %>
   
   <div class="field">
-  <%= f.label :"名前" %><br />
-    <%= f.text_field :name, class: "session-field", autofocus: true, autocomplete: "name" %>
-  </div>
-
-  <div class="field">
     <%= f.label :user_code, "ユーザーID" %>
     <em>(半角英数字と_、4〜20文字。登録後は変更できません)</em><br />
-    <%= f.text_field :user_code, class: "session-field", autocomplete: "username", placeholder: "例: taro_123" %>
+    <%= f.text_field :user_code, class: "session-field", autofocus: true, autocomplete: "username", placeholder: "例: taro_123" %>
   </div>
 
   <div class="field">
     <%= f.label :"Ｅメール" %><br />
-    <%= f.email_field :email, class: "session-field", autofocus: true, autocomplete: "email" %>
+    <%= f.email_field :email, class: "session-field", autocomplete: "email" %>
   </div>
 
   <div class="field">

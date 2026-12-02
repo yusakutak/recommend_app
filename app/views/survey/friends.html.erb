@@ -23,7 +23,7 @@
     <% @friends.each do |friend| %>
       <div class="row" style="margin-bottom:10px; align-items:center;">
         <div class="col-xs-8">
-          <strong><%= friend.name %></strong> <small class="text-muted">@<%= friend.user_code %></small><br>
+          <strong>@<%= friend.user_code %></strong><br>
           <small class="text-muted"><%= friend.preferences.count %>ジャンルの好みを回答済み</small>
         </div>
         <div class="col-xs-4 text-right">
@@ -42,7 +42,7 @@
     <% @incoming_requests.each do |request| %>
       <div class="row" style="margin-bottom:10px; align-items:center;">
         <div class="col-xs-8">
-          <strong><%= request.follower.name %></strong> <small class="text-muted">@<%= request.follower.user_code %></small>
+          <strong>@<%= request.follower.user_code %></strong>
         </div>
         <div class="col-xs-4 text-right">
           <%= button_to "承認", accept_relationship_path(request), method: :patch, class: "btn btn-sm btn-success" %>

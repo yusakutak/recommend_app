@@ -82,8 +82,7 @@
   <% else %>
     <% @restaurant.reviews.sort_by(&:updated_at).reverse_each do |review| %>
       <div style="margin-bottom:10px;">
-        <strong><%= review.user.name %></strong>
-        <small class="text-muted">@<%= review.user.user_code %></small>
+        <strong>@<%= review.user.user_code %></strong>
         <%= render "survey/review_body", review: review %>
       </div>
     <% end %>

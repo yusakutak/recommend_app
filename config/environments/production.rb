@@ -79,12 +79,10 @@ Rails.application.configure do
   # Only use :id for inspections in production.
   config.active_record.attributes_for_inspect = [ :id ]
 
-  # Enable DNS rebinding protection and other `Host` header attacks.
-  # config.hosts = [
-  #   "example.com",     # Allow requests from example.com
-  #   /.*\.example\.com/ # Allow requests from subdomains like `www.example.com`
-  # ]
-  #
-  # Skip DNS rebinding protection for the default health check endpoint.
-  # config.host_authorization = { exclude: ->(request) { request.path == "/up" } }
+  # Hostヘッダ偽装（DNSリバインディング等）を防ぐため、APP_DOMAIN（deploy/.env）宛てのアクセスだけ受け付ける
+  if ENV["APP_DOMAIN"].present?
+    config.hosts = [ ENV["APP_DOMAIN"] ]
+    # ヘルスチェック用の /up はドメイン以外からも確認できるようにする
+    config.host_authorization = { exclude: ->(request) { request.path == "/up" } }
+  end
 end

@@ -2,7 +2,10 @@
 
 class Users::RegistrationsController < Devise::RegistrationsController
   before_action :configure_sign_up_params, only: [ :create ]
-  before_action :configure_account_update_params, only: [ :update ]
+
+  # 同じIPからの大量アカウント作成を防ぐ（1時間に10件まで）
+  rate_limit to: 10, within: 1.hour, only: :create,
+             with: -> { redirect_to new_user_registration_path, alert: "登録の試行回数が多すぎます。しばらくしてからもう一度お試しください。" }
 
   # GET /resource/sign_up
   # def new
@@ -40,14 +43,10 @@ class Users::RegistrationsController < Devise::RegistrationsController
 
   protected
 
-  # フォームの「名前」「ユーザーID」欄をDeviseの登録処理で受け取れるように許可する
+  # フォームの「ユーザーID」欄をDeviseの登録処理で受け取れるように許可する
+  # （アカウント編集ではメール・パスワードのみ。ユーザーIDは変更不可）
   def configure_sign_up_params
-    devise_parameter_sanitizer.permit(:sign_up, keys: [ :name, :user_code ])
-  end
-
-  # アカウント編集時は「名前」欄のみ許可する（ユーザーIDは変更不可）
-  def configure_account_update_params
-    devise_parameter_sanitizer.permit(:account_update, keys: [ :name ])
+    devise_parameter_sanitizer.permit(:sign_up, keys: [ :user_code ])
   end
 
   # The path used after sign up.

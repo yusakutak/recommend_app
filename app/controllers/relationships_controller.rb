@@ -1,6 +1,6 @@
 class RelationshipsController < ApplicationController
   before_action :authenticate_user!
-  before_action :set_relationship, only: [ :accept, :destroy ]
+  before_action :set_relationship, only: [ :destroy ]
 
   def create
     code = params[:user_code].to_s.strip.delete_prefix("@")
@@ -18,16 +18,19 @@ class RelationshipsController < ApplicationController
 
     if reverse_request
       reverse_request.update!(status: "accepted")
-      redirect_to friends_path, notice: "#{followed.name}さんとフレンドになりました。"
+      redirect_to friends_path, notice: "@#{followed.user_code}さんとフレンドになりました。"
     else
       current_user.active_relationships.find_or_create_by!(followed_id: followed.id) do |relationship|
         relationship.status = "pending"
       end
-      redirect_to friends_path, notice: "#{followed.name}さんにフレンド申請を送りました。"
+      redirect_to friends_path, notice: "@#{followed.user_code}さんにフレンド申請を送りました。"
     end
   end
 
   def accept
+    # 承認できるのは「自分宛に届いた承認待ちの申請」だけ
+    # （申請した側が自分で承認して、勝手にフレンドになれないようにする）
+    @relationship = current_user.passive_relationships.pending.find(params[:id])
     @relationship.update!(status: "accepted")
     redirect_to friends_path, notice: "フレンド申請を承認しました。"
   end

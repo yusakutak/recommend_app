@@ -6,9 +6,11 @@ on:
     # 開発は recommend_app ブランチで行っているので、そこへのpushでもテスト・セキュリティチェックを動かす
     branches: [ main, recommend_app ]
 
+# 本番（Dockerfile）と同じRuby 3.2.8でテストするため、Ubuntu 24.04に固定している
+# （ubuntu-latest＝26.04では、Ruby 3.2系は最新の3.2.11しか用意されておらず、3.2.8が使えない）
 jobs:
   scan_ruby:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout code
@@ -24,7 +26,7 @@ jobs:
         run: bin/brakeman --no-pager --no-exit-on-warn
 
   scan_js:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout code
@@ -40,7 +42,7 @@ jobs:
         run: bin/importmap audit
 
   lint:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -55,7 +57,7 @@ jobs:
         run: bin/rubocop -f github
 
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     # services:
     #  redis:

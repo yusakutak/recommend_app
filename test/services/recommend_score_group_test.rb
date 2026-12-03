@@ -47,34 +47,6 @@ class RecommendScoreGroupTest < ActiveSupport::TestCase
     assert_in_delta 3.4, group_score
   end
 
-  test "こだわり：半数以上が「あると嬉しい」なら、その条件の店を上に出す" do
-    FeaturePreference.create!(user: @alice, feature: "free_drink", value: 1)
-    assert_equal [ :free_drink ], RecommendScore.wanted_features_for_group([ @alice, @bob ])
-
-    third = User.create!(email: "carol@example.com", password: "password123", user_code: "carol")
-    assert_equal [], RecommendScore.wanted_features_for_group([ @alice, @bob, third ]) # 3人中1人は半数未満
-  end
-
-  test "こだわり：1人でも煙が苦手なら、喫煙希望より全面禁煙を優先する" do
-    FeaturePreference.create!(user: @alice, feature: "smoking", value: 1)
-    FeaturePreference.create!(user: @bob, feature: "smoking", value: -1)
-    assert_equal [ :non_smoking_all ], RecommendScore.wanted_features_for_group([ @alice, @bob ])
-  end
-
-  test "こだわりに当てはまる店は、同じジャンルの中で上に並び、印が付く" do
-    FeaturePreference.create!(user: @alice, feature: "private_room", value: 1)
-    FeaturePreference.create!(user: @bob, feature: "private_room", value: 1)
-    plain = Restaurant.create!(name: "普通の店", category: @izakaya, shop_id: "P1", detail_json: { private_room: "なし" }.to_json)
-    room = Restaurant.create!(name: "個室の店", category: @izakaya, shop_id: "P2", detail_json: { private_room: "あり" }.to_json)
-
-    result = HotpepperClient.stub(:import_and_search, ->(**_args) { [ plain, room ] }) do
-      RecommendScore.recommend_restaurants_for_group(@group, { keyword: "渋谷" })
-    end
-    assert_equal [ room, plain ], result.map(&:first)
-    assert_in_delta 4.0, result.first[1] # グループスコアそのものは変えない
-    assert_equal [ "個室あり" ], result.first[2]
-  end
-
   test "アンケートで嫌い・アレルギー（1）のメンバーがいれば、レビューが良くても候補にしない" do
     @bob.preferences.find_by(category: @izakaya).update!(preference: 1)
     review!(@bob, 5, "S1")

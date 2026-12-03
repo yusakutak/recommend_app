@@ -73,18 +73,4 @@ class SurveyControllerTest < ActionDispatch::IntegrationTest
     get group_path(group), params: { area: "", party_size: "" }
     assert_select "input[name=party_size]:not([value])"
   end
-
-  test "survey form has feature questions and saves them" do
-    user = users(:one)
-    sign_in user
-    get form_path
-    assert_select "input[type=radio][name='feature_preferences[smoking]']", 3
-    # 未回答は「どちらでもよい」が選ばれている
-    assert_select "input[name='feature_preferences[free_drink]'][value='0'][checked]"
-
-    patch form_path, params: { feature_preferences: { free_drink: "1", smoking: "-1", unknown: "1" } }
-    assert_equal 1, user.feature_values["free_drink"]
-    assert_equal(-1, user.feature_values["smoking"])
-    assert_not user.feature_preferences.exists?(feature: "unknown")
-  end
 end

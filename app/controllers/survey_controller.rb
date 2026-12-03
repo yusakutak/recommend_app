@@ -38,7 +38,6 @@ class SurveyController < ApplicationController
   def form
     @categories = Category.all.order(:id)
     @preferences_by_category_id = current_user.preferences.index_by(&:category_id)
-    @feature_values = current_user.feature_values
     # 新規登録直後（welcome=1）は、はじめての方向けの案内を出し、保存後はマイページへ進める
     @welcome = params[:welcome].present?
   end
@@ -49,14 +48,6 @@ class SurveyController < ApplicationController
 
       preference = current_user.preferences.find_or_initialize_by(category_id: category_id)
       preference.update(preference: value)
-    end
-
-    # こだわり（飲み放題・食べ放題・個室・たばこ）。一覧に無い項目・値は FeaturePreference のバリデーションで弾く
-    (params[:feature_preferences] || {}).each do |feature, value|
-      next unless FeaturePreference::FEATURES.key?(feature)
-
-      feature_preference = current_user.feature_preferences.find_or_initialize_by(feature: feature)
-      feature_preference.update(value: value.to_i)
     end
 
     if params[:welcome].present?

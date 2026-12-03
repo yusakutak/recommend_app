@@ -22,7 +22,8 @@ class SurveyController < ApplicationController
 
     # エリアが指定されたときだけHotPepperに問い合わせる
     # 未指定のときは nil のままにして、画面でエリア指定を促す
-    @conditions = search_conditions
+    # ジャンルは本人の好み（アンケート＋レビュー）からアプリが選ぶので、条件としては受け取らない
+    @conditions = search_conditions.merge(genre_codes: [])
     @recommended_restaurants = nil
     if location_given?(@conditions)
       begin
@@ -37,6 +38,7 @@ class SurveyController < ApplicationController
   def form
     @categories = Category.all.order(:id)
     @preferences_by_category_id = current_user.preferences.index_by(&:category_id)
+    @feature_values = current_user.feature_values
     # 新規登録直後（welcome=1）は、はじめての方向けの案内を出し、保存後はマイページへ進める
     @welcome = params[:welcome].present?
   end
@@ -47,6 +49,14 @@ class SurveyController < ApplicationController
 
       preference = current_user.preferences.find_or_initialize_by(category_id: category_id)
       preference.update(preference: value)
+    end
+
+    # こだわり（飲み放題・食べ放題・個室・たばこ）。一覧に無い項目・値は FeaturePreference のバリデーションで弾く
+    (params[:feature_preferences] || {}).each do |feature, value|
+      next unless FeaturePreference::FEATURES.key?(feature)
+
+      feature_preference = current_user.feature_preferences.find_or_initialize_by(feature: feature)
+      feature_preference.update(value: value.to_i)
     end
 
     if params[:welcome].present?
@@ -71,9 +81,13 @@ class SurveyController < ApplicationController
     @group = current_user.groups.find_by(id: params[:id])
     redirect_to groups_path, alert: "グループが見つかりませんでした。" and return if @group.nil?
 
-    @conditions = search_conditions
-    # ジャンルを選んでいれば、その中で順位を付ける
-    @ranked_categories = RecommendScore.recommend_for_group(@group, genre_codes: @conditions[:genre_codes]).first(3)
+    @ranked_categories = RecommendScore.recommend_for_group(@group).first(3)
+
+    # ジャンルはメンバーの好みからアプリが選ぶので、条件としては受け取らない
+    @conditions = search_conditions.merge(genre_codes: [])
+    # 人数は、最初に開いたとき（人数欄を送っていないとき）はメンバー数を入れておく
+    # 人数欄を空にして送った場合は「人数指定なし」として扱う
+    @conditions[:party_size] = @group.users.size unless params.key?(:party_size)
 
     @recommended_restaurants = nil
     if location_given?(@conditions)

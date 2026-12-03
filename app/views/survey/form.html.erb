@@ -30,6 +30,22 @@
     </div>
   <% end %>
 
+  <h3 style="margin-top:20px;">お店へのこだわり</h3>
+  <p class="text-muted">当てはまるお店がおすすめの上の方に表示されやすくなります（当てはまらないお店も表示されます）</p>
+  <% FeaturePreference::FEATURES.each_with_index do |(feature, item), index| %>
+    <div class="app-card">
+      <strong><%= @categories.size + index + 1 %>. <%= item[:question] %></strong>
+      <div class="option-chips" style="margin-bottom:0;">
+        <% item[:choices].each do |value, label| %>
+          <label class="option-chip">
+            <%= radio_button_tag "feature_preferences[#{feature}]", value, @feature_values[feature] == value, id: "feature_preferences_#{feature}_#{value}" %>
+            <span><%= label %></span>
+          </label>
+        <% end %>
+      </div>
+    </div>
+  <% end %>
+
   <div class="actions center">
     <%= submit_tag (@welcome ? "回答してマイページへ進む" : "アンケート結果を保存"), class: "btn btn-primary btn-lg btn-block-xs" %>
   </div>

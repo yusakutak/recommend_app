@@ -1,0 +1,9 @@
+<%# おすすめの店が、こだわりアンケートの希望条件に当てはまるときの印（例：飲み放題あり・個室あり）
+    locals: badges（RecommendScore.matched_badges の結果） %>
+<% if badges.present? %>
+  <div style="margin:3px 0;">
+    <% badges.each do |badge| %>
+      <span class="label label-success" style="display:inline-block; margin:0 3px 3px 0; font-weight:normal;"><%= badge %></span>
+    <% end %>
+  </div>
+<% end %>

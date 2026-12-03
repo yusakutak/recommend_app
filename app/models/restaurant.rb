@@ -14,6 +14,25 @@ class Restaurant < ApplicationRecord
     {}
   end
 
+  # こだわり条件に当てはまるか（RecommendScore の加点・印に使う）
+  #   free_drink / free_food / private_room … HotPepperの値が「あり」で始まる（例：「あり ：全コース飲み放題」）
+  #   smoking_ok      … 喫煙できる席がある（「一部禁煙」「禁煙席なし」）
+  #   non_smoking_all … 全面禁煙
+  # 古いデータで情報が無い場合は false
+  def has_feature?(feature)
+    info = detail
+    case feature.to_sym
+    when :free_drink, :free_food, :private_room
+      info[feature.to_sym].to_s.start_with?("あり")
+    when :smoking_ok
+      HotpepperClient::SMOKING_ALLOWED_VALUES.include?(info[:non_smoking])
+    when :non_smoking_all
+      info[:non_smoking] == "全面禁煙"
+    else
+      false
+    end
+  end
+
   # 宴会で入れる最大人数（HotPepperの party_capacity）。情報が無ければnil
   def party_capacity
     value = detail[:party_capacity].to_i

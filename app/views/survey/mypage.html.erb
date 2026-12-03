@@ -63,7 +63,7 @@
 <% else %>
   <p class="text-muted"><%= @recommended_restaurants.size %>件見つかりました</p>
   <div class="restaurant-grid">
-    <% @recommended_restaurants.each do |restaurant, rate, adjustment| %>
+    <% @recommended_restaurants.each do |restaurant, rate, adjustment, badges| %>
       <div class="restaurant-grid-item">
         <%= link_to restaurant_path(restaurant), style: "display:block;" do %>
           <div class="app-card">
@@ -79,6 +79,7 @@
             <% if adjustment != 0 %>
               <small class="text-muted">（レビュー反映 <%= format("%+d", adjustment) %>）</small>
             <% end %><br>
+            <%= render "survey/feature_badges", badges: badges %>
             <small class="text-muted"><%= restaurant.address %></small>
             <% if restaurant.party_capacity %><br><small class="text-muted">宴会 最大<%= restaurant.party_capacity %>名</small><% end %>
           </div>

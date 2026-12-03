@@ -6,7 +6,8 @@ Minitest::Reporters.use!
 
 class ActiveSupport::TestCase
   # 指定のワーカー数でテストを並列実行する
-  parallelize(workers: :number_of_processors)
+  # （Windowsはプロセスの複製（fork）が使えず、テストが50件を超えると並列実行でエラーになるため、1つずつ実行する）
+  parallelize(workers: Process.respond_to?(:fork) ? :number_of_processors : 1)
 
   # test/fixtures/*.ymlにあるすべてのfixtureをセットアップする
   fixtures :all

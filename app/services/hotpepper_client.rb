@@ -134,6 +134,8 @@ class HotpepperClient
       card: shop["card"],
       non_smoking: shop["non_smoking"],
       private_room: shop["private_room"],
+      free_drink: shop["free_drink"],
+      free_food: shop["free_food"],
       parking: shop["parking"],
       child: shop["child"],
       wifi: shop["wifi"],

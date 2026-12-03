@@ -30,6 +30,7 @@ class User < ApplicationRecord
 
   has_many :preferences
   has_many :categories, through: :preferences
+  has_many :feature_preferences, dependent: :destroy
   has_many :active_relationships, class_name:  "Relationship",
                                   foreign_key: "follower_id",
                                   dependent:   :destroy
@@ -64,6 +65,12 @@ class User < ApplicationRecord
 
   def preference_for(category)
     preferences.find_by(category_id: category.id)
+  end
+
+  # こだわりアンケートの回答 { "free_drink" => 1, "smoking" => -1, ... }（未回答の項目は0＝どちらでもよい）
+  def feature_values
+    answered = feature_preferences.pluck(:feature, :value).to_h
+    FeaturePreference::FEATURES.keys.to_h { |feature| [ feature, answered.fetch(feature, 0) ] }
   end
 
   # 訪問したがまだレビューしていない訪問履歴（新しい順・同じ店は1件にまとめる）

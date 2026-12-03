@@ -4,8 +4,11 @@
       url          … 送信先
       conditions   … コントローラの search_conditions の値
       submit_label … 送信ボタンの文言
-      keyword      … 検索画面だけ渡す（店名・料理名などのキーワード欄を出す）。nil なら出さない %>
+      keyword      … 検索画面だけ渡す（店名・料理名などのキーワード欄を出す）。nil なら出さない
+    ジャンル欄は検索画面（keyword を渡したとき）だけ出す。
+    おすすめでは「何を食べるか（ジャンル）」はアプリが好みから選び、ユーザーは「今日の状況」だけを指定する %>
 <% keyword = local_assigns[:keyword] %>
+<% show_genres = !keyword.nil? %>
 <% detail_count = (conditions[:budget_code].present? ? 1 : 0) + (conditions[:time].present? ? 1 : 0) + conditions[:features].size %>
 
 <%= form_with url: url, method: :get, local: true do |f| %>
@@ -33,17 +36,19 @@
       <small class="text-muted"><%= conditions[:party_size] %>人以上入れるお店に絞っています</small>
     <% end %>
 
-    <div style="margin-top:6px;">
-      <strong>ジャンル</strong> <small class="text-muted">（複数選択可・未選択なら<%= keyword.nil? ? "好みから自動で選ぶ" : "すべて" %>）</small>
-      <div class="option-chips">
-        <% Category.order(:id).each do |category| %>
-          <label class="option-chip">
-            <%= check_box_tag "genre_codes[]", category.code, conditions[:genre_codes].include?(category.code), id: "genre_code_#{category.id}" %>
-            <span><%= category.category %></span>
-          </label>
-        <% end %>
+    <% if show_genres %>
+      <div style="margin-top:6px;">
+        <strong>ジャンル</strong> <small class="text-muted">（複数選択可・未選択ならすべて）</small>
+        <div class="option-chips">
+          <% Category.order(:id).each do |category| %>
+            <label class="option-chip">
+              <%= check_box_tag "genre_codes[]", category.code, conditions[:genre_codes].include?(category.code), id: "genre_code_#{category.id}" %>
+              <span><%= category.category %></span>
+            </label>
+          <% end %>
+        </div>
       </div>
-    </div>
+    <% end %>
 
     <details <%= "open" if detail_count.positive? %>>
       <summary class="toggle-button">

@@ -174,7 +174,7 @@ class RecommendScore
     Category.all.each do |category|
       score = group_score_for_category(members, category, adjustments_by_user_id)
       if score > 0
-        results << [category, score]
+        results << [ category, score ]
       end
     end
 

@@ -2,7 +2,7 @@ require "net/http"
 require "json"
 
 # HotPepperグルメサーチAPIと連携
-# APIキーは Rails.application.credentials.dig(:hotpepper, :api_key) 
+# APIキーは Rails.application.credentials.dig(:hotpepper, :api_key)
 class HotpepperClient
   ENDPOINT = URI("https://webservice.recruit.co.jp/hotpepper/gourmet/v1/")
 

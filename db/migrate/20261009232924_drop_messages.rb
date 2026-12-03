@@ -6,8 +6,8 @@ class DropMessages < ActiveRecord::Migration[8.0]
       t.text "content"
 
       t.timestamps
-      t.index ["group_id"], name: "index_messages_on_group_id"
-      t.index ["user_id"], name: "index_messages_on_user_id"
+      t.index [ "group_id" ], name: "index_messages_on_group_id"
+      t.index [ "user_id" ], name: "index_messages_on_user_id"
     end
   end
 end

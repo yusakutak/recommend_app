@@ -3,7 +3,8 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [ main ]
+    # 開発は recommend_app ブランチで行っているので、そこへのpushでもテスト・セキュリティチェックを動かす
+    branches: [ main, recommend_app ]
 
 jobs:
   scan_ruby:
@@ -20,7 +21,7 @@ jobs:
           bundler-cache: true
 
       - name: Scan for common Rails security vulnerabilities using static analysis
-      - run: bin/brakeman --no-pager --no-exit-on-warn
+        run: bin/brakeman --no-pager --no-exit-on-warn
 
   scan_js:
     runs-on: ubuntu-latest

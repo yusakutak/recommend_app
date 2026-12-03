@@ -53,7 +53,7 @@
 - `recommend_score.rb` — おすすめ度を計算するクラス。個人向けは「アンケートで答えた好み評価×20=マッチ率%」、グループ向けは論文の計算式（平均 ÷ (1+標準偏差)。メンバーの誰か1人でも「大嫌い」なジャンルは0点にする）でスコアを出し、上位ジャンルに属する飲食店を返す
 
 ### app/views/ — 画面のHTML（ERBテンプレート）
-- `survey/` — 実際に使われている画面一式（ホーム・マイページ・アンケート・フレンド・グループ・グループチャット・検索・飲食店詳細・訪問履歴）
+- `survey/` — 実際に使われている画面一式（トップ（説明）・マイページ・アンケート・フレンド・グループ・検索・飲食店詳細・訪問履歴）
 - `users/` — Deviseのログイン・登録・パスワード再発行画面、および`users_controller#show`用のテンプレート
 - `layouts/` — 全画面共通のヘッダーやHTMLの土台
 - `devise/` — ⚠️ 現在未使用。`rails g devise:views`コマンドで自動生成されたデフォルトのテンプレート。実際はコントローラが`users`名前空間を使っているため読み込まれていない
@@ -102,91 +102,92 @@ bin/rails dbconsole
 
 ```mermaid
 erDiagram
-    USERS ||--o{ PREFERENCES : "回答する"
-    CATEGORIES ||--o{ PREFERENCES : "対象になる"
-    CATEGORIES ||--o{ RESTAURANTS : "分類される"
-    USERS ||--o{ RELATIONSHIPS : "follower(申請する側)"
-    USERS ||--o{ RELATIONSHIPS : "followed(申請される側)"
+    USERS ||--o{ PREFERENCES : "好みを回答する"
+    CATEGORIES ||--o{ PREFERENCES : "回答の対象になる"
+    CATEGORIES ||--o{ RESTAURANTS : "店を分類する"
+    USERS ||--o{ RELATIONSHIPS : "申請する（follower）"
+    USERS ||--o{ RELATIONSHIPS : "申請される（followed）"
     USERS ||--o{ REVIEWS : "投稿する"
     RESTAURANTS ||--o{ REVIEWS : "評価される"
-    USERS ||--o{ VISIT_HISTORIES : "訪問する"
+    USERS ||--o{ VISIT_HISTORIES : "訪問を記録する"
     RESTAURANTS ||--o{ VISIT_HISTORIES : "訪問される"
     USERS ||--o{ GROUP_MEMBERSHIPS : "参加する"
     GROUPS ||--o{ GROUP_MEMBERSHIPS : "メンバーを持つ"
-    USERS ||--o{ MESSAGES : "発言する"
-    GROUPS ||--o{ MESSAGES : "蓄積する"
 
     USERS {
-        bigint id PK
-        string user_code "画面に表示するユーザーID、重複不可・変更不可"
-        string email "ログインID、重複不可"
-        string encrypted_password "Deviseが自動管理（bcryptでハッシュ化）"
+        integer id PK
+        string user_code UK "ユーザーID（画面表示・ログイン用、変更不可）"
+        string email UK "ログイン・パスワード再設定用"
+        string encrypted_password "bcryptでハッシュ化（Devise）"
+        string reset_password_token UK "パスワード再設定用（Devise）"
+        datetime reset_password_sent_at
+        datetime remember_created_at "ログイン状態の保存（Devise）"
     }
 
     CATEGORIES {
-        bigint id PK
+        integer id PK
         string category "ジャンル名（例：ラーメン）"
-        string code "HotPepperのジャンルコード（例：G013）、重複不可"
+        string code UK "HotPepperのジャンルコード（例：G013）"
     }
 
     PREFERENCES {
-        bigint id PK
-        bigint user_id FK
-        bigint category_id FK
-        integer preference "1〜5の5段階評価"
+        integer id PK
+        integer user_id FK
+        integer category_id FK
+        integer preference "1〜5（1は嫌い・アレルギー）"
     }
 
     RELATIONSHIPS {
-        bigint id PK
-        bigint follower_id FK "申請した側のuser_id"
-        bigint followed_id FK "申請された側のuser_id"
-        string status "pending or accepted"
+        integer id PK
+        integer follower_id FK "申請した側のユーザー"
+        integer followed_id FK "申請された側のユーザー"
+        string status "pending（承認待ち）/ accepted（フレンド）"
     }
 
     RESTAURANTS {
-        bigint id PK
+        integer id PK
+        string shop_id UK "HotPepperの店舗ID"
         string name
-        bigint category_id FK
-        string shop_id "HotPepper側の店舗ID、重複不可"
+        integer category_id FK
         string address
         float latitude
         float longitude
+        string phone "未使用"
+        text description "未使用"
         string image_url
-        text detail_json "予算・営業時間など詳細情報をJSON文字列で保存"
+        text detail_json "キャッチコピー・予算・営業時間・禁煙・宴会人数などをJSONで保存"
     }
 
     REVIEWS {
-        bigint id PK
-        bigint user_id FK
-        bigint restaurant_id FK
-        integer rating "1〜5"
-        text comment
+        integer id PK
+        integer user_id FK "user_idとrestaurant_idの組は重複不可"
+        integer restaurant_id FK
+        integer rating "総合★1〜5（おすすめの補正に使う）"
+        integer taste_rating "味★1〜5（任意）"
+        integer speed_rating "スピード★1〜5（任意）"
+        integer atmosphere_rating "雰囲気★1〜5（任意）"
+        text taste_comment "200文字以内"
+        text speed_comment "200文字以内"
+        text atmosphere_comment "200文字以内"
     }
 
     VISIT_HISTORIES {
-        bigint id PK
-        bigint user_id FK
-        bigint restaurant_id FK
-        date visited_on
+        integer id PK
+        integer user_id FK
+        integer restaurant_id FK
+        date visited_on "同じ日・同じ店は1件"
     }
 
     GROUPS {
-        bigint id PK
+        integer id PK
         string name
         text description
     }
 
     GROUP_MEMBERSHIPS {
-        bigint id PK
-        bigint group_id FK
-        bigint user_id FK
-    }
-
-    MESSAGES {
-        bigint id PK
-        bigint group_id FK
-        bigint user_id FK
-        text content
+        integer id PK
+        integer group_id FK "group_idとuser_idの組は重複不可"
+        integer user_id FK
     }
 ```
 
@@ -201,17 +202,75 @@ erDiagram
 
 | URL | 処理するアクション | 画面の内容 |
 |---|---|---|
-| `/` | `survey#home` | トップページ |
+| `/` | `survey#home` | トップページ（このアプリの説明） |
 | `/users/sign_in` 等 | Devise標準 | ログイン（ユーザーID・メールアドレスのどちらでも可）・新規登録・パスワード再発行 |
 | `/mypage` | `survey#mypage` | マイページ（おすすめ飲食店など） |
 | `/form` | `survey#form` / `update_preferences` | 好みアンケートの入力・保存 |
 | `/friends` | `survey#friends` | フレンド一覧・申請一覧 |
 | `/relationships` | `relationships_controller` | フレンド申請の送信・承認・解除 |
-| `/groups`, `/groups/:id` | `survey#groups` / `group_chat` | グループ一覧・グループチャット |
+| `/groups`, `/groups/:id` | `survey#groups` / `survey#group` | グループ一覧・作成、グループのおすすめ |
 | `/search` | `survey#search` | 飲食店検索（HotPepper API利用） |
 | `/restaurants/:id` | `survey#restaurant` | 飲食店詳細 |
 | `/visit_histories`, `/visit_histories/:id` | `survey#visit_histories` / `visit_history` | 訪問履歴一覧・詳細 |
 | `/users/:id` | `users_controller#show` | 他ユーザーの嗜好パラメータ閲覧（フレンドのみ） |
+
+### 画面遷移図
+
+```mermaid
+flowchart TD
+    subgraph 未ログイン
+        TOP["トップ（このアプリの説明）<br>/"]
+        SIGNUP["新規登録<br>/users/sign_up"]
+        LOGIN["ログイン<br>/users/sign_in"]
+        PWRESET["パスワード再設定<br>/users/password/new"]
+    end
+
+    subgraph ログイン後
+        FORM["好みアンケート<br>/form"]
+        MYPAGE["マイページ<br>（個人のおすすめ）<br>/mypage"]
+        SEARCH["飲食店の検索<br>/search"]
+        SHOP["飲食店の詳細<br>/restaurants/:id"]
+        VISITS["訪問履歴の一覧<br>/visit_histories"]
+        VISIT["訪問履歴の詳細<br>（レビュー投稿）<br>/visit_histories/:id"]
+        FRIENDS["フレンド<br>（申請・承認・解除）<br>/friends"]
+        PROFILE["嗜好プロファイル<br>（自分・フレンド）<br>/users/:id"]
+        GROUPS["グループ一覧・作成<br>/groups"]
+        GROUP["グループのおすすめ<br>/groups/:id"]
+    end
+
+    TOP -->|新規登録| SIGNUP
+    TOP -->|ログイン| LOGIN
+    SIGNUP <--> LOGIN
+    LOGIN --> PWRESET
+    SIGNUP ==>|登録直後| FORM
+    FORM ==>|はじめての回答を保存| MYPAGE
+    LOGIN ==>|2回目以降| MYPAGE
+
+    MYPAGE --> SEARCH
+    MYPAGE --> FRIENDS
+    MYPAGE --> GROUPS
+    MYPAGE -->|食事嗜好| FORM
+    MYPAGE --> VISITS
+    MYPAGE -->|嗜好パラメータ| PROFILE
+    MYPAGE -->|おすすめの店| SHOP
+    MYPAGE -->|レビュー待ちの店| VISIT
+    MYPAGE -->|使い方| TOP
+
+    SEARCH --> SHOP
+    SHOP -->|この店に行った| VISIT
+    VISITS --> VISIT
+    VISIT -->|店の情報| SHOP
+    FRIENDS -->|フレンドの好み| PROFILE
+    PROFILE --> FORM
+    GROUPS -->|作成・選択| GROUP
+    GROUP -->|おすすめの店| SHOP
+```
+
+- 太い矢印（`==>`）は、ログイン・新規登録の直後に自動で移動する流れ
+- 全ページ共通のヘッダー：ロゴ（ログイン中はマイページ、ログイン前はトップへ）・使い方（トップへ）・マイページ・ログアウト（トップへ）
+- 全ページ共通のフッター：「このアプリについて」（トップへ）・HotPepperのクレジット
+- 各画面の「← マイページ」などの戻るリンクは省略している
+- アカウント編集画面（`/users/edit`）は用意されているが、画面からのリンクは無い
 
 ### 画面の流れ
 

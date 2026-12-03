@@ -17,13 +17,24 @@ class HotpepperClient
     [ "5001円～", "B015" ]
   ].freeze
 
-  # こだわり条件（HotPepperのパラメータ名 => 画面の表示名）。指定するとその条件を満たす店だけに絞る
+  # こだわり条件（画面の表示名, パラメータ名）。指定するとその条件を満たす店だけに絞る
   FEATURE_OPTIONS = [
     [ "個室あり", "private_room" ],
     [ "禁煙席あり", "non_smoking" ],
+    [ "喫煙席あり", "smoking" ],
     [ "飲み放題", "free_drink" ],
     [ "食べ放題", "free_food" ]
   ].freeze
+
+  # HotPepperのAPIにそのまま渡せるこだわり条件（「喫煙席あり」はAPIに条件が無いので含めない）
+  API_FEATURES = %w[private_room non_smoking free_drink free_food].freeze
+
+  # 「喫煙席あり」はAPIで絞れないため、各店の禁煙情報（non_smoking）を見てアプリ側で絞る
+  # APIが返す値は「全面禁煙」「一部禁煙」「禁煙席なし」の3種類。全面禁煙以外なら喫煙できる席がある
+  SMOKING_ALLOWED_VALUES = [ "一部禁煙", "禁煙席なし" ].freeze
+
+  # 人数指定の上限（HotPepperの party_capacity に渡す。入力ミスで極端な値が来ても丸める）
+  MAX_PARTY_SIZE = 200
 
   # 時間帯（HotPepperには任意の時刻で絞る機能が無いため、用意されている2種類のフラグを使う）
   TIME_OPTIONS = [
@@ -45,35 +56,37 @@ class HotpepperClient
   # ・keyword   : 店名・エリア名など（HotPepper側があいまい検索してくれる）
   # ・features  : FEATURE_OPTIONSのパラメータ名の配列
   # ・time      : TIME_OPTIONSのパラメータ名
+  # ・party_size: 人数。宴会で入れる最大人数（party_capacity）がこの人数以上の店に絞る
   # ・genre_codes が複数の場合はジャンルごとに問い合わせて結果をまとめる
   #   （HotPepper側のgenreパラメータで確実に絞れるのは1コードずつのため）。
   #   この場合 count は「1ジャンルあたりの件数」になる
-  def self.search(keyword: nil, genre_codes: [], budget_code: nil, features: [], time: nil, count: 20)
+  def self.search(keyword: nil, genre_codes: [], budget_code: nil, features: [], time: nil, party_size: nil, count: 20)
     genre_codes = Array(genre_codes).reject(&:blank?)
+    features = Array(features)
 
     params = {
       keyword: keyword.presence,
       budget: budget_code.presence,
+      party_capacity: party_size.to_i.positive? ? party_size.to_i.clamp(1, MAX_PARTY_SIZE) : nil,
       count: count
     }
 
-    allowed_features = FEATURE_OPTIONS.map(&:last)
-    Array(features).each do |feature|
-      params[feature.to_sym] = 1 if allowed_features.include?(feature)
+    features.each do |feature|
+      params[feature.to_sym] = 1 if API_FEATURES.include?(feature)
     end
 
     allowed_times = TIME_OPTIONS.map(&:last).reject(&:blank?)
     params[time.to_sym] = 1 if allowed_times.include?(time)
 
-    if genre_codes.size <= 1
-      request(params.merge(genre: genre_codes.first))
-    else
-      shops = []
-      genre_codes.each do |code|
-        shops.concat(request(params.merge(genre: code)))
+    shops =
+      if genre_codes.size <= 1
+        request(params.merge(genre: genre_codes.first))
+      else
+        genre_codes.flat_map { |code| request(params.merge(genre: code)) }.uniq { |shop| shop["id"] }
       end
-      shops.uniq { |shop| shop["id"] }
-    end
+
+    shops = shops.select { |shop| SMOKING_ALLOWED_VALUES.include?(shop["non_smoking"]) } if features.include?("smoking")
+    shops
   end
 
   # HotPepperへ1回問い合わせて店舗の配列を返す
@@ -110,12 +123,14 @@ class HotpepperClient
     restaurant.image_url = shop.dig("photo", "pc", "l") || shop.dig("photo", "pc", "m")
     restaurant.detail_json = {
       catch: shop["catch"],
+      genre_catch: shop.dig("genre", "catch"),
       budget: shop.dig("budget", "name"),
       budget_average: shop.dig("budget", "average"),
       open: shop["open"],
       close: shop["close"],
       access: shop["access"],
       capacity: shop["capacity"],
+      party_capacity: shop["party_capacity"],
       card: shop["card"],
       non_smoking: shop["non_smoking"],
       private_room: shop["private_room"],

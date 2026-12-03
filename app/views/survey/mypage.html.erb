@@ -50,7 +50,7 @@
 <% end %>
 
 <h3>あなたへのおすすめ</h3>
-<p class="text-muted">好きなジャンル上位3つから、指定したエリアの飲食店をマッチ率の高い順に表示します</p>
+<p class="text-muted">指定したエリアの飲食店を、マッチ率の高い順に表示します（ジャンルを選ばなければ、好きなジャンル上位3つから探します）</p>
 
 <%= render "survey/search_conditions", url: mypage_path, conditions: @conditions, submit_label: "この条件でおすすめを表示" %>
 
@@ -80,6 +80,7 @@
               <small class="text-muted">（レビュー反映 <%= format("%+d", adjustment) %>）</small>
             <% end %><br>
             <small class="text-muted"><%= restaurant.address %></small>
+            <% if restaurant.party_capacity %><br><small class="text-muted">宴会 最大<%= restaurant.party_capacity %>名</small><% end %>
           </div>
         <% end %>
       </div>

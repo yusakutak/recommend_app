@@ -1,21 +1,55 @@
-<%# 個人・グループのおすすめで共通の検索条件フォーム
-    locals: url（送信先）, conditions（コントローラの search_conditions の値）, submit_label %>
-<% detail_count = (conditions[:budget_code].present? ? 1 : 0) + conditions[:features].size + (conditions[:time].present? ? 1 : 0) %>
+<%# 検索・個人のおすすめ・グループのおすすめで共通の検索条件フォーム
+    条件：エリア・人数・ジャンル（複数選択可）・価格帯（1つ）・営業時間帯（1つ）・こだわり（複数選択可）
+    locals:
+      url          … 送信先
+      conditions   … コントローラの search_conditions の値
+      submit_label … 送信ボタンの文言
+      keyword      … 検索画面だけ渡す（店名・料理名などのキーワード欄を出す）。nil なら出さない %>
+<% keyword = local_assigns[:keyword] %>
+<% detail_count = (conditions[:budget_code].present? ? 1 : 0) + (conditions[:time].present? ? 1 : 0) + conditions[:features].size %>
 
 <%= form_with url: url, method: :get, local: true do |f| %>
   <div class="app-card">
-    <strong>エリアと条件を指定</strong>
+    <strong>条件を指定</strong>
 
-    <div class="field" style="margin-top:10px;">
-      <%= f.text_field :area, value: conditions[:keyword], placeholder: "エリア名（例: 吉祥寺、新宿）", class: "form-control",
-            style: "margin-bottom:8px;", "aria-label": "エリア" %>
+    <% unless keyword.nil? %>
+      <div class="field" style="margin-top:10px;">
+        <%= f.text_field :keyword, value: keyword, placeholder: "キーワード（店名・料理名など）", class: "form-control",
+              style: "margin-bottom:8px;", "aria-label": "キーワード" %>
+      </div>
+    <% end %>
+
+    <div style="display:flex; gap:8px; margin-top:<%= keyword.nil? ? 10 : 0 %>px;">
+      <div style="flex:2;">
+        <%= f.text_field :area, value: conditions[:keyword], placeholder: "エリア（例: 吉祥寺、新宿）", class: "form-control",
+              style: "margin-bottom:8px;", "aria-label": "エリア" %>
+      </div>
+      <div style="flex:1;">
+        <%= f.number_field :party_size, value: conditions[:party_size], min: 1, max: HotpepperClient::MAX_PARTY_SIZE,
+              placeholder: "人数", class: "form-control", style: "margin-bottom:8px;", "aria-label": "人数" %>
+      </div>
+    </div>
+    <% if conditions[:party_size].present? %>
+      <small class="text-muted"><%= conditions[:party_size] %>人以上入れるお店に絞っています</small>
+    <% end %>
+
+    <div style="margin-top:6px;">
+      <strong>ジャンル</strong> <small class="text-muted">（複数選択可・未選択なら<%= keyword.nil? ? "好みから自動で選ぶ" : "すべて" %>）</small>
+      <div class="option-chips">
+        <% Category.order(:id).each do |category| %>
+          <label class="option-chip">
+            <%= check_box_tag "genre_codes[]", category.code, conditions[:genre_codes].include?(category.code), id: "genre_code_#{category.id}" %>
+            <span><%= category.category %></span>
+          </label>
+        <% end %>
+      </div>
     </div>
 
     <details <%= "open" if detail_count.positive? %>>
       <summary class="toggle-button">
         <span>
           詳しい条件
-          <span class="toggle-button-note"><%= detail_count.positive? ? "#{detail_count}件指定中" : "価格帯・こだわり・時間帯" %></span>
+          <span class="toggle-button-note"><%= detail_count.positive? ? "#{detail_count}件指定中" : "価格帯・営業時間帯・こだわり" %></span>
         </span>
       </summary>
 
@@ -33,21 +67,21 @@
         <% end %>
       </div>
 
-      <strong>こだわり</strong> <small class="text-muted">（複数選択可）</small>
+      <strong>営業時間帯</strong>
       <div class="option-chips">
-        <% HotpepperClient::FEATURE_OPTIONS.each do |label, key| %>
+        <% HotpepperClient::TIME_OPTIONS.each do |label, key| %>
           <label class="option-chip">
-            <%= check_box_tag "features[]", key, conditions[:features].include?(key), id: "feature_#{key}" %>
+            <%= radio_button_tag :time, key, conditions[:time].to_s == key, id: "time_#{key.presence || 'none'}" %>
             <span><%= label %></span>
           </label>
         <% end %>
       </div>
 
-      <strong>時間帯</strong>
+      <strong>こだわり</strong> <small class="text-muted">（複数選択可）</small>
       <div class="option-chips">
-        <% HotpepperClient::TIME_OPTIONS.each do |label, key| %>
+        <% HotpepperClient::FEATURE_OPTIONS.each do |label, key| %>
           <label class="option-chip">
-            <%= radio_button_tag :time, key, conditions[:time].to_s == key, id: "time_#{key.presence || 'none'}" %>
+            <%= check_box_tag "features[]", key, conditions[:features].include?(key), id: "feature_#{key}" %>
             <span><%= label %></span>
           </label>
         <% end %>

@@ -2,6 +2,7 @@
 
 class Users::RegistrationsController < Devise::RegistrationsController
   before_action :configure_sign_up_params, only: [ :create ]
+  before_action :configure_account_update_params, only: [ :update ]
 
   # 同じIPからの大量アカウント作成を防ぐ（1時間に10件まで）
   rate_limit to: 10, within: 1.hour, only: :create,
@@ -43,16 +44,22 @@ class Users::RegistrationsController < Devise::RegistrationsController
 
   protected
 
-  # フォームの「ユーザーID」欄をDeviseの登録処理で受け取れるように許可する
-  # （アカウント編集ではメール・パスワードのみ。ユーザーIDは変更不可）
+  # フォームの「ユーザーID」「メールアドレス」欄をDeviseの登録処理で受け取れるように許可する
+  # ※ログインの入力欄を :login にしたため、Deviseは email を自動では許可しなくなっている
   def configure_sign_up_params
-    devise_parameter_sanitizer.permit(:sign_up, keys: [ :user_code ])
+    devise_parameter_sanitizer.permit(:sign_up, keys: [ :user_code, :email ])
   end
 
-  # The path used after sign up.
-  # def after_sign_up_path_for(resource)
-  #   super(resource)
-  # end
+  # アカウント編集ではメールアドレス・パスワードのみ変更できる（ユーザーIDは変更不可）
+  def configure_account_update_params
+    devise_parameter_sanitizer.permit(:account_update, keys: [ :email ])
+  end
+
+  # 新規登録の直後は、おすすめに必要なアンケートへ案内する（回答・保存するとマイページへ進む）
+  # 2回目以降はログイン → マイページ（ApplicationController#after_sign_in_path_for）
+  def after_sign_up_path_for(resource)
+    form_path(welcome: 1)
+  end
 
   # The path used after sign up for inactive accounts.
   # def after_inactive_sign_up_path_for(resource)

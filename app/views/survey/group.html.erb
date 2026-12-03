@@ -42,6 +42,7 @@
             <strong><%= restaurant.name %></strong><br>
             <%= restaurant.category.category %>　<span class="match-label">スコア <%= score.round(2) %></span><br>
             <small class="text-muted"><%= restaurant.address %></small>
+            <% if restaurant.party_capacity %><br><small class="text-muted">宴会 最大<%= restaurant.party_capacity %>名</small><% end %>
           </div>
         <% end %>
       </div>

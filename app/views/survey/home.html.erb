@@ -8,7 +8,11 @@
   <% if user_signed_in? %>
     <%= link_to "マイページへ", mypage_path, class: "btn btn-lg btn-primary" %>
   <% else %>
-    <%= link_to "Sign up now!", new_user_registration_path, class: "btn btn-lg btn-primary" %>
+    <%# 新規登録とログインのボタンを同じ大きさで横並びにする（狭い画面では自動で折り返す） %>
+    <div style="display:flex; justify-content:center; flex-wrap:wrap; gap:10px;">
+      <%= link_to "Sign up now!", new_user_registration_path, class: "btn btn-lg btn-primary", style: "min-width:180px;" %>
+      <%= link_to "Log in", new_user_session_path, class: "btn btn-lg btn-primary", style: "min-width:180px;" %>
+    </div>
   <% end %>
 </div>
 

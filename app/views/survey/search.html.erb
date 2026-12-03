@@ -2,64 +2,19 @@
 
 <h1>飲食店を検索</h1>
 
-<%= form_with url: search_path, method: :get, local: true do |f| %>
-  <%# キーワード検索は一番上に置く（スマホでも最初に目に入るように） %>
-  <div class="input-group" style="margin-bottom:10px;">
-    <%= f.text_field :keyword, value: @keyword, placeholder: "お店の名前、エリア、ジャンルなど", class: "form-control", style: "margin-bottom:0;" %>
-    <span class="input-group-btn">
-      <%= f.submit "検索", class: "btn btn-primary" %>
-    </span>
-  </div>
-
-  <details <%= "open" if @selected_genre_codes.any? || @budget_code.present? %>>
-    <summary class="toggle-button">
-      <span>
-        絞り込み
-        <span class="toggle-button-note">
-          <% filter_count = @selected_genre_codes.size + (@budget_code.present? ? 1 : 0) %>
-          <%= filter_count.positive? ? "#{filter_count}件指定中" : "ジャンル・予算" %>
-        </span>
-      </span>
-    </summary>
-
-    <div class="app-card">
-      <strong>ジャンル</strong> <small class="text-muted">（複数選択可）</small>
-      <div class="option-chips">
-        <% @categories.each do |category| %>
-          <label class="option-chip">
-            <%= check_box_tag "genre_codes[]", category.code, @selected_genre_codes.include?(category.code), id: "genre_code_#{category.id}" %>
-            <span><%= category.category %></span>
-          </label>
-        <% end %>
-      </div>
-
-      <strong>予算</strong>
-      <div class="option-chips">
-        <label class="option-chip">
-          <%= radio_button_tag :budget_code, "", @budget_code.blank?, id: "budget_none" %>
-          <span>指定なし</span>
-        </label>
-        <% HotpepperClient::BUDGET_OPTIONS.each do |label, code| %>
-          <label class="option-chip">
-            <%= radio_button_tag :budget_code, code, @budget_code == code %>
-            <span><%= label %></span>
-          </label>
-        <% end %>
-      </div>
-
-      <%= f.submit "この条件で検索", class: "btn btn-primary btn-block-xs" %>
-    </div>
-  </details>
-<% end %>
+<%= render "survey/search_conditions", url: search_path, conditions: @conditions, keyword: @keyword, submit_label: "この条件で検索" %>
 
 <% if !@searched %>
-  <p class="text-muted">キーワードを入力するか、絞り込みでジャンルを選んで検索してください。</p>
+  <p class="text-muted">キーワード・エリア・ジャンルのどれかを指定して検索してください。</p>
 <% elsif @restaurants.empty? %>
-  <p class="text-muted">一致する飲食店が見つかりませんでした。</p>
+  <p class="text-muted">
+    <% if @keyword.present? %>
+      「<%= @keyword %>」を店名・紹介文・住所などに含む飲食店は見つかりませんでした。キーワードやジャンルを変えて試してみてください。
+    <% else %>
+      一致する飲食店が見つかりませんでした。
+    <% end %>
+  </p>
 <% else %>
-  <% if @no_exact_match %>
-    <p class="text-muted">「<%= @keyword %>」に完全に一致する飲食店は見つかりませんでした。関連する可能性のある飲食店を表示しています。</p>
-  <% end %>
   <p class="text-muted"><%= @restaurants.size %>件見つかりました</p>
   <div class="restaurant-grid">
     <% @restaurants.each do |restaurant| %>
@@ -76,6 +31,7 @@
             <strong><%= restaurant.name %></strong><br>
             <%= restaurant.category.category %><br>
             <small class="text-muted"><%= restaurant.address %></small>
+            <% if restaurant.party_capacity %><br><small class="text-muted">宴会 最大<%= restaurant.party_capacity %>名</small><% end %>
           </div>
         <% end %>
       </div>

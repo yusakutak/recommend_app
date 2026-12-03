@@ -12,6 +12,22 @@ class User < ApplicationRecord
             uniqueness: { case_sensitive: false, message: "はすでに使われています" }
   attr_readonly :user_code
 
+  # ログイン画面の入力欄（ユーザーID・メールアドレスのどちらでもよい）を受け取るための仮の属性
+  # DBには保存しない。config/initializers/devise.rb の authentication_keys で使う
+  attr_accessor :login
+
+  # ログイン時、Deviseが入力値からユーザーを探すときに呼ぶ
+  # 入力がユーザーIDかメールアドレスのどちらかに一致すればそのユーザーとみなす（大文字・小文字は区別しない）
+  def self.find_for_database_authentication(warden_conditions)
+    conditions = warden_conditions.dup
+    login = conditions.delete(:login).to_s.strip.downcase
+    return nil if login.blank?
+
+    where(conditions.to_h)
+      .where("LOWER(user_code) = :login OR LOWER(email) = :login", login: login)
+      .first
+  end
+
   has_many :preferences
   has_many :categories, through: :preferences
   has_many :active_relationships, class_name:  "Relationship",

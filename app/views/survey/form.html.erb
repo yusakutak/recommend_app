@@ -4,10 +4,16 @@
 </div>
 
 <div class="app-card" style="background-color:#e9f7ef;">
-  食事の好みを教えてください。あなたの好みを知ることで、最適な飲食店をおすすめできます。
+  <% if @welcome %>
+    <strong>登録ありがとうございます！</strong><br>
+    はじめに、食事の好みを教えてください。この回答をもとにおすすめの飲食店を選ぶので、できるだけ全ジャンルに答えてください。回答を保存するとマイページに進みます。
+  <% else %>
+    食事の好みを教えてください。あなたの好みを知ることで、最適な飲食店をおすすめできます。
+  <% end %>
 </div>
 
 <%= form_with url: form_path, method: :patch, local: true do %>
+  <%= hidden_field_tag :welcome, 1 if @welcome %>
   <% @categories.each_with_index do |category, index| %>
     <div class="app-card">
       <strong><%= index + 1 %>. <%= category.category %></strong>
@@ -25,6 +31,6 @@
   <% end %>
 
   <div class="actions center">
-    <%= submit_tag "アンケート結果を保存", class: "btn btn-primary btn-lg btn-block-xs" %>
+    <%= submit_tag (@welcome ? "回答してマイページへ進む" : "アンケート結果を保存"), class: "btn btn-primary btn-lg btn-block-xs" %>
   </div>
 <% end %>

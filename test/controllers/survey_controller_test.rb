@@ -25,7 +25,9 @@ class SurveyControllerTest < ActionDispatch::IntegrationTest
     get mypage_path
     assert_response :success
     assert_select "input[name=area]"
-    assert_select "input[name='features[]']", 4
+    assert_select "input[name=party_size]"
+    assert_select "input[type=checkbox][name='genre_codes[]']", Category.count
+    assert_select "input[name='features[]']", HotpepperClient::FEATURE_OPTIONS.size
     # 位置情報は使わない（セキュリティ上の理由で除外）
     assert_no_match "現在地", response.body
     assert_select "input[name=lat]", 0
@@ -36,6 +38,13 @@ class SurveyControllerTest < ActionDispatch::IntegrationTest
     get search_path
     assert_response :success
     assert_select "summary.toggle-button"
+    # 検索画面も、おすすめと同じ条件フォーム（＋キーワード欄）。ジャンルは複数選択
+    assert_select "input[name=keyword]"
+    assert_select "input[name=area]"
+    assert_select "input[name=party_size]"
+    assert_select "input[type=checkbox][name='genre_codes[]']", Category.count
+    assert_select "input[name=time]", HotpepperClient::TIME_OPTIONS.size
+    assert_select "input[name='features[]']", HotpepperClient::FEATURE_OPTIONS.size
     get groups_path
     assert_response :success
     assert_select "summary.toggle-button", "グループを新規作成"
@@ -53,5 +62,9 @@ class SurveyControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "input[name=area]"
     assert_select "input[name=time]", 3
+    # グループでも同じ条件フォーム（キーワード欄は検索画面だけ）
+    assert_select "input[name=party_size]"
+    assert_select "input[type=checkbox][name='genre_codes[]']", Category.count
+    assert_select "input[name=keyword]", 0
   end
 end

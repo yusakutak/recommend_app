@@ -13,4 +13,44 @@ class Restaurant < ApplicationRecord
   rescue JSON::ParserError
     {}
   end
+
+  # 宴会で入れる最大人数（HotPepperの party_capacity）。情報が無ければnil
+  def party_capacity
+    value = detail[:party_capacity].to_i
+    value.positive? ? value : nil
+  end
+
+  # キーワード検索の絞り込み用：キーワードの単語が「全部」、店の主な情報のどこかに含まれていればtrue
+  # HotPepperのキーワード検索は店ページの説明文全体からあいまいに探すため、
+  # 「うに」で「ぎゅうにく」を出す店がヒットするなど、関係ない店が混ざる。それをここで除く
+  # 対象：店名・キャッチコピー・ジャンル名・ジャンルの説明・住所・アクセス（エリア名や駅名での検索のため）
+  def matches_keyword?(keyword)
+    terms = keyword.to_s.split(/[\s　]+/).reject(&:blank?).map { |term| self.class.normalize_for_search(term) }
+    return true if terms.empty?
+
+    info = detail
+    text = self.class.normalize_for_search(
+      [ name, info[:catch], info[:genre_catch], category&.category, address, info[:access] ].compact.join(" ")
+    )
+    terms.all? { |term| self.class.keyword_pattern(term).match?(text) }
+  end
+
+  # 表記ゆれを吸収して比べられる形にする：全角英数字→半角、大文字→小文字（例：「ＢＡＲ」と「bar」）
+  # ※カタカナ→ひらがなの変換はしない（「ワギュウニク」が「うに」に一致してしまうため）
+  def self.normalize_for_search(text)
+    text.to_s.unicode_normalize(:nfkc).downcase
+  end
+
+  # キーワード1語を探すための正規表現
+  # ひらがな2文字以下の短い語（「うに」「すし」など）は、ひらがなの単語の途中に偶然含まれやすい
+  # （「ぎゅ"うに"く」「よ"うに"」）。そこで直前がひらがなの位置では一致させない
+  # ただし「お」「ご」が前に付く形（「おすし」「ごはん」）は許す
+  def self.keyword_pattern(term)
+    escaped = Regexp.escape(term)
+    if term.match?(/\A\p{Hiragana}{1,2}\z/)
+      /(?<![\p{Hiragana}&&[^おご]])#{escaped}/
+    else
+      /#{escaped}/
+    end
+  end
 end

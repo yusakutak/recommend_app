@@ -46,6 +46,17 @@ class RecommendScoreGroupTest < ActiveSupport::TestCase
     assert_in_delta 3.4, group_score
   end
 
+  test "ジャンルを選ぶと、そのジャンルだけで順位を付ける" do
+    washoku = Category.create!(category: "和食", code: "T004")
+    Preference.create!(user: @alice, category: washoku, preference: 3)
+    Preference.create!(user: @bob, category: washoku, preference: 3)
+
+    all = RecommendScore.recommend_for_group(@group).map(&:first)
+    selected = RecommendScore.recommend_for_group(@group, genre_codes: [ "T004" ]).map(&:first)
+    assert_equal [ @izakaya, washoku ], all
+    assert_equal [ washoku ], selected
+  end
+
   test "アンケートで嫌い・アレルギー（1）のメンバーがいれば、レビューが良くても候補にしない" do
     @bob.preferences.find_by(category: @izakaya).update!(preference: 1)
     review!(@bob, 5, "S1")

@@ -37,6 +37,8 @@ class SurveyController < ApplicationController
   def form
     @categories = Category.all.order(:id)
     @preferences_by_category_id = current_user.preferences.index_by(&:category_id)
+    # 新規登録直後（welcome=1）は、はじめての方向けの案内を出し、保存後はマイページへ進める
+    @welcome = params[:welcome].present?
   end
 
   def update_preferences
@@ -47,7 +49,12 @@ class SurveyController < ApplicationController
       preference.update(preference: value)
     end
 
-    redirect_to form_path, notice: "アンケート結果を保存しました。"
+    if params[:welcome].present?
+      # 新規登録 → アンケート → マイページ の流れ
+      redirect_to mypage_path, notice: "アンケートの回答ありがとうございます。あなたの好みに合わせたおすすめを表示できるようになりました。"
+    else
+      redirect_to form_path, notice: "アンケート結果を保存しました。"
+    end
   end
 
   def friends
@@ -64,9 +71,10 @@ class SurveyController < ApplicationController
     @group = current_user.groups.find_by(id: params[:id])
     redirect_to groups_path, alert: "グループが見つかりませんでした。" and return if @group.nil?
 
-    @ranked_categories = RecommendScore.recommend_for_group(@group).first(3)
-
     @conditions = search_conditions
+    # ジャンルを選んでいれば、その中で順位を付ける
+    @ranked_categories = RecommendScore.recommend_for_group(@group, genre_codes: @conditions[:genre_codes]).first(3)
+
     @recommended_restaurants = nil
     if location_given?(@conditions)
       begin
@@ -78,40 +86,35 @@ class SurveyController < ApplicationController
     end
   end
 
+  # キーワード検索で、HotPepperから多めに取ってくる件数と、絞り込み後に表示する最大件数
+  # （関係ない店を除くと件数が減るので、最初に多めに取っておく。HotPepperの上限は1回100件）
+  SEARCH_FETCH_COUNT_WITH_KEYWORD = 50
+  SEARCH_MAX_RESULTS = 30
+
   def search
-    @keyword = params[:keyword]
-    @categories = Category.order(:id)
-    @selected_genre_codes = Array(params[:genre_codes]).reject(&:blank?)
-    @budget_code = params[:budget_code].presence
-    @searched = @keyword.present? || @selected_genre_codes.any?
-    @no_exact_match = false
+    # 検索画面だけは、エリアなどの共通条件に加えて「キーワード（店名・料理名など）」も使える
+    @keyword = params[:keyword].to_s.strip
+    @conditions = search_conditions
+    @searched = @keyword.present? || @conditions[:keyword].present? || @conditions[:genre_codes].any?
 
     if @searched
       begin
-        @restaurants = HotpepperClient.import_and_search(
-          keyword: @keyword.presence, genre_codes: @selected_genre_codes, budget_code: @budget_code,
-          count: @selected_genre_codes.size > 1 ? 10 : 20 # 複数ジャンルはジャンルごとに問い合わせるので1ジャンルあたりを減らす
+        # HotPepperにはエリアとキーワードをまとめて渡す（両方を含む店を探してくれる）
+        restaurants = HotpepperClient.import_and_search(
+          **@conditions,
+          keyword: [ @conditions[:keyword], @keyword ].compact_blank.join(" ").presence,
+          count: @keyword.present? ? SEARCH_FETCH_COUNT_WITH_KEYWORD : 20
         )
       rescue HotpepperClient::ApiError => e
         flash.now[:alert] = "飲食店検索でエラーが発生しました: #{e.message}"
-        @restaurants = []
+        restaurants = []
       end
 
-      # キーワードの単語を「全部」含む店名が1件も無ければ「完全一致ではない」とみなす
-      # （「吉祥寺」のような単語1つだけの一致では、完全一致とはみなさない）
-      if @keyword.present? && @restaurants.any?
-        keyword_terms = @keyword.split(/[\s　]+/).reject(&:blank?)
-        found_exact_match = false
-        @restaurants.each do |restaurant|
-          all_terms_found = true
-          keyword_terms.each do |term|
-            hit = restaurant.name.include?(term) || restaurant.category.category.include?(term)
-            all_terms_found = false unless hit
-          end
-          found_exact_match = true if all_terms_found
-        end
-        @no_exact_match = !found_exact_match
-      end
+      # HotPepperはキーワードを店ページの説明文全体からあいまいに探すので、関係ない店が混ざる
+      # （例：「うに」で「ぎゅうにく」を出す店）。店名・キャッチコピー・ジャンル・住所などに
+      # キーワードを含む店だけを残す（Restaurant#matches_keyword?）
+      restaurants = restaurants.select { |restaurant| restaurant.matches_keyword?(@keyword) } if @keyword.present?
+      @restaurants = restaurants.first(SEARCH_MAX_RESULTS)
     else
       @restaurants = []
     end
@@ -140,12 +143,23 @@ class SurveyController < ApplicationController
   private
 
   # 検索条件フォーム（survey/_search_conditions）の値を、HotpepperClient.search に渡せる形にまとめる
+  # 検索・個人のおすすめ・グループのおすすめで同じ条件を使う
+  #   エリア（keyword）・ジャンル（複数）・価格帯・時間帯・こだわり（複数）・人数
+  # 画面に無い値（一覧に無いジャンルコードなど）は無視する
   def search_conditions
+    valid_genre_codes = Category.pluck(:code)
+    valid_features = HotpepperClient::FEATURE_OPTIONS.map(&:last)
+    valid_budgets = HotpepperClient::BUDGET_OPTIONS.map(&:last)
+    valid_times = HotpepperClient::TIME_OPTIONS.map(&:last).compact_blank
+    party_size = params[:party_size].to_i
+
     {
       keyword: params[:area].to_s.strip.presence,
-      budget_code: params[:budget_code].presence,
-      features: Array(params[:features]).reject(&:blank?),
-      time: params[:time].presence
+      genre_codes: Array(params[:genre_codes]).compact_blank & valid_genre_codes,
+      budget_code: params[:budget_code].presence_in(valid_budgets),
+      features: Array(params[:features]).compact_blank & valid_features,
+      time: params[:time].presence_in(valid_times),
+      party_size: party_size.positive? ? party_size.clamp(1, HotpepperClient::MAX_PARTY_SIZE) : nil
     }
   end
 

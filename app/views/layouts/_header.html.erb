@@ -1,12 +1,11 @@
-<%# これはパーシャル機能を使ってレストフルな環境を作るために作ったファイル
- * このファイルはapplication.html.erbのrenderERBメソッドで読み込まれる%>
+<%# 全ページ共通のヘッダー（application.html.erb から render で読み込む）
+  アンケート・検索・フレンド・グループ・訪問履歴へはマイページから入れるので、ヘッダーは最小限にしている
+  ロゴは、ログイン中はマイページ、未ログインならトップページへ戻るボタンを兼ねる %>
 <header class="navbar navbar-fixed-top navbar-inverse">
   <div class="container">
-    <%= link_to "今日の食事決めたろう", root_path, id: "logo" %>
+    <%= link_to "今日の食事決めたろう", (user_signed_in? ? mypage_path : root_path), id: "logo" %>
     <nav>
       <ul class="nav navbar-nav navbar-right">
-        <li><%= link_to "ホーム", root_path %></li>
-        <li><%= link_to "アンケート", form_path %></li>
         <% if user_signed_in? %>
           <li><%= link_to "マイページ", mypage_path %></li>
           <li><%= button_to "ログアウト", destroy_user_session_path, method: :delete, class: "nav-logout-button" %></li>

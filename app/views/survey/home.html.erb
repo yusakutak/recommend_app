@@ -1,9 +1,11 @@
-<div class="center jumbotron">
-  <h1>今日の食事決めたろう</h1>
+<%# トップページ：このアプリの趣旨・おすすめの仕組み・機能一覧の説明（ログイン前後どちらでも見られる） %>
 
-  <h2>
-    This is the home page for the recommend application.
-  </h2>
+<div class="center jumbotron about-hero">
+  <h1>今日の食事決めたろう</h1>
+  <p class="about-lead">
+    「何食べる？」が決まらないときに。<br>
+    あなたとグループの好みから、お店を選ぶアプリです。
+  </p>
 
   <% if user_signed_in? %>
     <%= link_to "マイページへ", mypage_path, class: "btn btn-lg btn-primary" %>
@@ -16,4 +18,71 @@
   <% end %>
 </div>
 
+<section class="about-section">
+  <h3>条件を入れて探すのではなく、好みから選ぶ</h3>
+  <p>
+    ふつうの飲食店検索は、「何を食べるか」を自分で決めてから条件を入れて探します。
+    このアプリは、<strong>何を食べるかが決まっていないとき</strong>に、あなたの好みからジャンルを選び、そのジャンルのお店をおすすめします。
+    あなたが入れるのは、エリアや人数などの「今日の状況」だけです。
+  </p>
+</section>
 
+<section class="about-section">
+  <h3>おすすめの仕組み</h3>
+  <ol class="about-steps">
+    <li class="app-card">
+      <strong>好みを登録する</strong>
+      <p>居酒屋・和食・ラーメンなど17ジャンルを「大好き」〜「嫌い・アレルギー」の5段階で答えます。「嫌い・アレルギー」と答えたジャンルは、おすすめしません。</p>
+    </li>
+    <li class="app-card">
+      <strong>おすすめを見る</strong>
+      <p>エリアや人数を入れるだけで、好きなジャンルのお店を<strong>マッチ率</strong>（好みに合う度合い）の高い順に表示します。</p>
+    </li>
+    <li class="app-card">
+      <strong>行ったお店をレビューする</strong>
+      <p>行ったお店に★を付けると、好みが少しずつ学習されます。★5を付けたジャンルは次から出やすく、★1を付けたジャンルは出にくくなります。</p>
+    </li>
+  </ol>
+</section>
+
+<section class="about-section">
+  <h3>グループで決めるとき</h3>
+  <div class="app-card">
+    <p>
+      みんなの「平均的な好み」だけでなく、<strong>好みのばらつきが小さいジャンル</strong>を選びます。
+      誰か1人だけが我慢するお店にならないように、1人でも「嫌い・アレルギー」と答えたジャンルは候補から外します。
+    </p>
+    <p style="margin-bottom:0;">人数にはメンバー数が自動で入るので、全員が入れるお店だけが表示されます。</p>
+  </div>
+</section>
+
+<section class="about-section">
+  <h3>できること</h3>
+  <div class="row">
+    <% [
+         [ "あなたへのおすすめ", "好みとレビューから、あなたに合うお店を選びます" ],
+         [ "グループのおすすめ", "フレンドとグループを作り、全員が納得しやすいお店を選びます" ],
+         [ "フレンド", "ユーザーIDで友だちとつながり、お互いの好みを見られます" ],
+         [ "飲食店の検索", "店名・料理名やジャンルで、決まっているお店を探せます" ],
+         [ "訪問履歴とレビュー", "行ったお店を記録して、★とコメントでレビューできます" ],
+         [ "嗜好プロファイル", "アンケートとレビューから分かった、あなたの好みを確認できます" ]
+       ].each do |title, description| %>
+      <div class="col-xs-12 col-sm-6">
+        <div class="app-card about-feature">
+          <strong><%= title %></strong>
+          <p><%= description %></p>
+        </div>
+      </div>
+    <% end %>
+  </div>
+</section>
+
+<section class="about-section center">
+  <h3>はじめかた</h3>
+  <p>新規登録 → 好みのアンケート（17問）→ マイページでおすすめを表示</p>
+  <% if user_signed_in? %>
+    <%= link_to "マイページへ", mypage_path, class: "btn btn-lg btn-primary" %>
+  <% else %>
+    <%= link_to "新規登録してはじめる", new_user_registration_path, class: "btn btn-lg btn-primary" %>
+  <% end %>
+</section>

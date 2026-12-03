@@ -534,3 +534,71 @@ details[open] > .toggle-button::after {
   }
 }
 
+
+/* トップページ（このアプリについて） */
+
+.about-hero {
+  background-color: #fff;
+  border: 1px solid #e0e0e0;
+  border-radius: 8px;
+  .about-lead {
+    font-size: 1.2em;
+    margin-bottom: 25px;
+  }
+}
+
+.about-section {
+  margin-bottom: 35px;
+  overflow: visible;
+  h3 {
+    font-weight: bold;
+    margin-bottom: 15px;
+  }
+}
+
+/* 「おすすめの仕組み」の番号付きステップ */
+.about-steps {
+  list-style: none;
+  padding-left: 0;
+  counter-reset: about-step;
+  li {
+    counter-increment: about-step;
+    position: relative;
+    padding-left: 60px;
+    &::before {
+      content: counter(about-step);
+      position: absolute;
+      left: 15px;
+      top: 15px;
+      width: 32px;
+      height: 32px;
+      line-height: 32px;
+      border-radius: 50%;
+      background-color: #000;
+      color: #fff;
+      text-align: center;
+      font-weight: bold;
+    }
+    p {
+      margin: 5px 0 0;
+    }
+  }
+}
+
+.about-feature {
+  min-height: 95px;
+  p {
+    margin: 5px 0 0;
+    font-size: 1em;
+  }
+}
+
+/* 全ページ共通のフッター（HotPepperのクレジット表示） */
+.site-footer {
+  margin: 40px 0 20px;
+  padding-top: 15px;
+  border-top: 1px solid #e0e0e0;
+  text-align: center;
+  font-size: 0.9em;
+  color: #777;
+}

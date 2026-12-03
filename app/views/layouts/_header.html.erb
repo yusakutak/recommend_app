@@ -1,12 +1,14 @@
 <%# 全ページ共通のヘッダー（application.html.erb から render で読み込む）
   アンケート・検索・フレンド・グループ・訪問履歴へはマイページから入れるので、ヘッダーは最小限にしている
-  ロゴは、ログイン中はマイページ、未ログインならトップページへ戻るボタンを兼ねる %>
+  ロゴは、ログイン中はマイページ、未ログインならトップページ（このアプリの説明）へ戻るボタンを兼ねる %>
 <header class="navbar navbar-fixed-top navbar-inverse">
   <div class="container">
     <%= link_to "今日の食事決めたろう", (user_signed_in? ? mypage_path : root_path), id: "logo" %>
     <nav>
       <ul class="nav navbar-nav navbar-right">
         <% if user_signed_in? %>
+          <%# トップページ（このアプリの説明）へ。ログイン中はロゴがマイページへ行くので、別に入口を置く %>
+          <li><%= link_to "使い方", root_path %></li>
           <li><%= link_to "マイページ", mypage_path %></li>
           <li><%= button_to "ログアウト", destroy_user_session_path, method: :delete, class: "nav-logout-button" %></li>
         <% else %>

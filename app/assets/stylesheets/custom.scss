@@ -585,11 +585,11 @@ details[open] > .toggle-button::after {
   }
 }
 
-.about-feature {
-  min-height: 95px;
-  p {
-    margin: 5px 0 0;
-    font-size: 1em;
+.about-feature-list {
+  margin: 0;
+  padding-left: 20px;
+  li {
+    margin: 4px 0;
   }
 }
 

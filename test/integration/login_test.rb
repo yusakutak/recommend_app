@@ -26,6 +26,11 @@ class LoginTest < ActionDispatch::IntegrationTest
     assert_redirected_to mypage_path
   end
 
+  test "画面の表示どおり@を付けたユーザーIDでもログインできる" do
+    log_in "@Taro_123"
+    assert_redirected_to mypage_path
+  end
+
   test "前後の空白は無視する" do
     log_in "  Taro_123  "
     assert_redirected_to mypage_path

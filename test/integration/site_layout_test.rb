@@ -12,17 +12,19 @@ class SiteLayoutTest < ActionDispatch::IntegrationTest
     # トップページ本文に、新規登録とログインのボタンが同じ大きさで並ぶ
     assert_select ".jumbotron a.btn.btn-lg[href=?]", new_user_registration_path
     assert_select ".jumbotron a.btn.btn-lg[href=?]", new_user_session_path
-    # トップページはアプリの説明ページ（仕組み3ステップ・機能一覧6つ）
+    # トップページは使い方のページ（3ステップ・そのほかの機能）。新規登録・ログインのボタンは上の1か所だけ
     assert_select ".about-steps li", 3
-    assert_select ".about-feature", 6
+    assert_select ".about-feature-list li", 3
+    assert_select "a[href=?]", new_user_registration_path, 1
     # 全ページ共通のフッターに、HotPepperのクレジットを表示する
     assert_select "footer.site-footer a[href=?]", "https://webservice.recruit.co.jp/"
   end
 
-  test "mypage links to the about page" do
+  test "mypage has no duplicate app title or about link (both are in the header)" do
     sign_in users(:one)
     get mypage_path
-    assert_select "a[href=?]", root_path, text: "このアプリの使い方・おすすめの仕組み"
+    assert_select "h1", text: "今日の食事決めたろう", count: 0
+    assert_select "body > .container a[href=?]", root_path, 0 # ヘッダーの外（本文・フッター）にトップへのリンクは無い
   end
 
   test "layout links as signed in user" do

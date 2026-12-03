@@ -57,17 +57,26 @@ Rails.application.configure do
   # Set this to true and configure the email server for immediate delivery to raise delivery errors.
   # config.action_mailer.raise_delivery_errors = false
 
-  # Set host to be used by links generated in mailer templates.
-  config.action_mailer.default_url_options = { host: "example.com" }
+  # メール内のリンク（パスワード再設定など）に使うURL。APP_DOMAIN（deploy/.env）のHTTPSにする
+  config.action_mailer.default_url_options = { host: ENV.fetch("APP_DOMAIN", "example.com"), protocol: "https" }
 
-  # Specify outgoing SMTP server. Remember to add smtp/* credentials via rails credentials:edit.
-  # config.action_mailer.smtp_settings = {
-  #   user_name: Rails.application.credentials.dig(:smtp, :user_name),
-  #   password: Rails.application.credentials.dig(:smtp, :password),
-  #   address: "smtp.example.com",
-  #   port: 587,
-  #   authentication: :plain
-  # }
+  # メール送信（パスワード再設定メールなど）。送信用アカウントの情報は deploy/.env に書く（Gitには入れない）
+  #   SMTP_USERNAME … 送信元のメールアドレス（例：Gmailのアドレス）
+  #   SMTP_PASSWORD … そのアカウントのアプリパスワード（Gmailなら2段階認証を有効にして発行する16文字）
+  #   SMTP_ADDRESS / SMTP_PORT … 省略時はGmail（smtp.gmail.com:587）
+  # ※Compute Engineは25番ポートの送信を止めているため、587番（STARTTLS）を使う
+  config.action_mailer.delivery_method = :smtp
+  config.action_mailer.raise_delivery_errors = true # 送れなかったことを検知して、画面で案内を出す（Users::PasswordsController）
+  config.action_mailer.smtp_settings = {
+    address: ENV.fetch("SMTP_ADDRESS", "smtp.gmail.com"),
+    port: ENV.fetch("SMTP_PORT", 587).to_i,
+    user_name: ENV["SMTP_USERNAME"],
+    password: ENV["SMTP_PASSWORD"],
+    authentication: :plain,
+    enable_starttls_auto: true,
+    open_timeout: 10,
+    read_timeout: 10
+  }
 
   # Enable locale fallbacks for I18n (makes lookups for any locale fall back to
   # the I18n.default_locale when a translation cannot be found).

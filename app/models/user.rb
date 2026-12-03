@@ -20,7 +20,8 @@ class User < ApplicationRecord
   # 入力がユーザーIDかメールアドレスのどちらかに一致すればそのユーザーとみなす（大文字・小文字は区別しない）
   def self.find_for_database_authentication(warden_conditions)
     conditions = warden_conditions.dup
-    login = conditions.delete(:login).to_s.strip.downcase
+    # 画面ではユーザーIDを「@taro_123」のように表示しているので、@を付けて入力されても受け付ける
+    login = conditions.delete(:login).to_s.strip.delete_prefix("@").downcase
     return nil if login.blank?
 
     where(conditions.to_h)

@@ -20,7 +20,7 @@ en:
       confirmation_instructions:
         subject: "Confirmation instructions"
       reset_password_instructions:
-        subject: "Reset password instructions"
+        subject: "【今日の食事決めたろう】パスワード再設定のご案内"
       unlock_instructions:
         subject: "Unlock instructions"
       email_changed:
@@ -31,11 +31,11 @@ en:
       failure: "Could not authenticate you from %{kind} because \"%{reason}\"."
       success: "Successfully authenticated from %{kind} account."
     passwords:
-      no_token: "You can't access this page without coming from a password reset email. If you do come from a password reset email, please make sure you used the full URL provided."
-      send_instructions: "You will receive an email with instructions on how to reset your password in a few minutes."
-      send_paranoid_instructions: "If your email address exists in our database, you will receive a password recovery link at your email address in a few minutes."
-      updated: "Your password has been changed successfully. You are now signed in."
-      updated_not_active: "Your password has been changed successfully."
+      no_token: "このページは、パスワード再設定メールのリンクから開いてください。リンクは途中で切れずに、すべてコピーされているか確認してください。"
+      send_instructions: "パスワード再設定用のメールを送りました。数分以内に届きます。"
+      send_paranoid_instructions: "登録されているメールアドレスであれば、数分以内にパスワード再設定用のメールが届きます。届かない場合は迷惑メールフォルダも確認してください。"
+      updated: "パスワードを変更し、ログインしました。"
+      updated_not_active: "パスワードを変更しました。"
     registrations:
       destroyed: "Bye! Your account has been successfully cancelled. We hope to see you again soon."
       signed_up: "Welcome! You have signed up successfully."

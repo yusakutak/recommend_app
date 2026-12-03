@@ -23,6 +23,9 @@ services:
       # credentials に secret_key_base が無いので環境変数で渡す（openssl rand -hex 64 で生成）
       SECRET_KEY_BASE: ${SECRET_KEY_BASE:?deploy/.env に SECRET_KEY_BASE を設定してください}
       APP_DOMAIN: ${APP_DOMAIN}
+      # パスワード再設定メールの送信用アカウント（未設定ならメールは送れず、画面で案内を出す）
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SOLID_QUEUE_IN_PUMA: "true"
       # e2-micro（メモリ1GB）向けにプロセス・スレッドを控えめにする
       WEB_CONCURRENCY: "1"

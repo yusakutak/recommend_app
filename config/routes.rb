@@ -4,6 +4,8 @@ Rails.application.routes.draw do
     sessions: "users/sessions",
     # 新規登録・ユーザー編集
     registrations: "users/registrations",
+    # パスワード再設定（メールが送れなかったときに案内を出す）
+    passwords: "users/passwords",
 
     confirmations: "users/confirmations"
   }

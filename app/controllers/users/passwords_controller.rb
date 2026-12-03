@@ -1,34 +1,24 @@
 # frozen_string_literal: true
 
+# パスワード再設定（「パスワードを忘れた方」）
+# 再設定用のリンクをメールで送る。メールの送信に失敗したとき（送信設定が無い・メールサーバーに
+# つながらない等）は、500エラーにせず、画面で案内を出す
 class Users::PasswordsController < Devise::PasswordsController
-  # GET /resource/password/new
-  # def new
-  #   super
-  # end
+  # 同じIPから大量に再設定メールを送らせない（1時間に5回まで）
+  rate_limit to: 5, within: 1.hour, only: :create,
+             with: -> { redirect_to new_user_password_path, alert: "再設定の試行回数が多すぎます。しばらくしてからもう一度お試しください。" }
 
-  # POST /resource/password
-  # def create
-  #   super
-  # end
+  # メールの送信に失敗したときの例外（接続できない・認証に失敗した・時間切れなど）
+  MAIL_DELIVERY_ERRORS = [
+    Errno::ECONNREFUSED, Errno::ECONNRESET, Errno::ETIMEDOUT, SocketError,
+    Net::OpenTimeout, Net::ReadTimeout, Net::SMTPError, OpenSSL::SSL::SSLError
+  ].freeze
 
-  # GET /resource/password/edit?reset_password_token=abcdef
-  # def edit
-  #   super
-  # end
-
-  # PUT /resource/password
-  # def update
-  #   super
-  # end
-
-  # protected
-
-  # def after_resetting_password_path_for(resource)
-  #   super(resource)
-  # end
-
-  # The path used after sending reset password instructions
-  # def after_sending_reset_password_instructions_path_for(resource_name)
-  #   super(resource_name)
-  # end
+  def create
+    super
+  rescue *MAIL_DELIVERY_ERRORS => e
+    Rails.logger.error("パスワード再設定メールの送信に失敗: #{e.class}: #{e.message}")
+    redirect_to new_user_password_path,
+                alert: "メールを送信できませんでした。時間をおいてもう一度お試しいただくか、研究者（管理者）に連絡してください。"
+  end
 end

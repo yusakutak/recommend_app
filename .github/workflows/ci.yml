@@ -6,8 +6,8 @@ on:
     # 開発は recommend_app ブランチで行っているので、そこへのpushでもテスト・セキュリティチェックを動かす
     branches: [ main, recommend_app ]
 
-# 本番（Dockerfile）と同じRuby 3.2.8でテストするため、Ubuntu 24.04に固定している
-# （ubuntu-latest＝26.04では、Ruby 3.2系は最新の3.2.11しか用意されておらず、3.2.8が使えない）
+# 本番（Dockerfile）と同じRubyのバージョン（.ruby-version）でテストするため、Ubuntu 24.04に固定している
+# （ubuntu-latest＝26.04では、各系列の最新のパッチ版しか用意されず、新しいパッチ版が出ると指定の版が使えなくなるため）
 jobs:
   scan_ruby:
     runs-on: ubuntu-24.04

@@ -113,6 +113,7 @@ erDiagram
     RESTAURANTS ||--o{ VISIT_HISTORIES : "訪問される"
     USERS ||--o{ GROUP_MEMBERSHIPS : "参加する"
     GROUPS ||--o{ GROUP_MEMBERSHIPS : "メンバーを持つ"
+    USERS ||--o{ USER_ACTIVITIES : "利用した日を記録する"
 
     USERS {
         integer id PK
@@ -122,6 +123,16 @@ erDiagram
         string reset_password_token UK "パスワード再設定用（Devise）"
         datetime reset_password_sent_at
         datetime remember_created_at "ログイン状態の保存（Devise）"
+        integer sign_in_count "ログイン回数（Devise trackable・実験用）"
+        datetime current_sign_in_at "今回のログイン日時"
+        datetime last_sign_in_at "前回のログイン日時"
+        datetime research_consented_at "研究協力に同意した日時（登録時）"
+    }
+
+    USER_ACTIVITIES {
+        integer id PK
+        integer user_id FK
+        date used_on "アプリを使った日（日本時間・1日1行）"
     }
 
     CATEGORIES {

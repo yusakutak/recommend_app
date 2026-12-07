@@ -8,6 +8,10 @@ SELECT (SELECT COUNT(*) FROM users) AS 登録者, (SELECT COUNT(DISTINCT user_id
 
 SELECT '=== ユーザーごと ===' AS '';
 SELECT u.id, u.user_code AS ユーザーID, datetime(u.created_at, '+9 hours') AS 登録日時,
+       CASE WHEN u.research_consented_at IS NULL THEN '未' ELSE datetime(u.research_consented_at, '+9 hours') END AS 研究同意,
+       u.sign_in_count AS ログイン回数, datetime(u.current_sign_in_at, '+9 hours') AS 最終ログイン,
+       (SELECT COUNT(*) FROM user_activities a WHERE a.user_id = u.id) AS 利用日数,
+       (SELECT MAX(a.used_on) FROM user_activities a WHERE a.user_id = u.id) AS 最終利用日,
        (SELECT COUNT(*) FROM preferences p WHERE p.user_id = u.id) AS 回答数,
        (SELECT COUNT(*) FROM reviews r WHERE r.user_id = u.id) AS レビュー数,
        (SELECT COUNT(*) FROM visit_histories v WHERE v.user_id = u.id) AS 訪問数,

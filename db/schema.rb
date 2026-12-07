@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_03_130000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_07_120000) do
   create_table "categories", force: :cascade do |t|
     t.string "category"
     t.datetime "created_at", null: false
@@ -91,6 +91,15 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_03_130000) do
     t.index ["user_id"], name: "index_reviews_on_user_id"
   end
 
+  create_table "user_activities", force: :cascade do |t|
+    t.integer "user_id", null: false
+    t.date "used_on", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id", "used_on"], name: "index_user_activities_on_user_id_and_used_on", unique: true
+    t.index ["user_id"], name: "index_user_activities_on_user_id"
+  end
+
   create_table "users", force: :cascade do |t|
     t.string "email", default: "", null: false
     t.string "encrypted_password", default: "", null: false
@@ -100,6 +109,10 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_03_130000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.string "user_code", null: false
+    t.integer "sign_in_count", default: 0, null: false
+    t.datetime "current_sign_in_at"
+    t.datetime "last_sign_in_at"
+    t.datetime "research_consented_at"
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["reset_password_token"], name: "index_users_on_reset_password_token", unique: true
     t.index ["user_code"], name: "index_users_on_user_code", unique: true
@@ -122,6 +135,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_03_130000) do
   add_foreign_key "restaurants", "categories"
   add_foreign_key "reviews", "restaurants"
   add_foreign_key "reviews", "users"
+  add_foreign_key "user_activities", "users"
   add_foreign_key "visit_histories", "restaurants"
   add_foreign_key "visit_histories", "users"
 end

@@ -1,8 +1,16 @@
 class User < ApplicationRecord
   # Include default devise modules. Others available are:
-  # :confirmable, :lockable, :timeoutable, :trackable and :omniauthable
+  # :confirmable, :lockable, :timeoutable and :omniauthable
+  # :trackable は実験の分析用（ログイン回数・日時）。IPアドレスは記録しない（update_tracked_fields を参照）
   devise :database_authenticatable, :registerable,
-         :recoverable, :rememberable, :validatable
+         :recoverable, :rememberable, :validatable, :trackable
+
+  # 新規登録の画面で「研究への協力に同意する」にチェックしてもらう（Users::RegistrationsController が必須にする）
+  # チェックされていれば、同意した日時を research_consented_at に保存する
+  attr_accessor :research_consent, :research_consent_required
+  validates :research_consent, acceptance: { allow_nil: false, message: "（研究への協力への同意）にチェックしてください" },
+                               on: :create, if: :research_consent_required
+  before_create { self.research_consented_at ||= Time.current if research_consent.to_s == "1" }
 
   # フレンド検索用のユーザーID（半角英数字と_、4〜20文字、重複不可、登録後は変更不可）
   validates :user_code,
@@ -43,6 +51,15 @@ class User < ApplicationRecord
   has_many :visit_histories, dependent: :destroy
   has_many :group_memberships, dependent: :destroy
   has_many :groups, through: :group_memberships
+  has_many :user_activities, dependent: :delete_all
+
+  # Devise trackable の記録処理を上書きし、ログイン回数と日時だけを残す（IPアドレスは個人情報なので保存しない）
+  def update_tracked_fields(_request)
+    now = Time.current
+    self.last_sign_in_at = current_sign_in_at || now
+    self.current_sign_in_at = now
+    self.sign_in_count = sign_in_count.to_i + 1
+  end
 
   # フレンド = 自分発 or 相手発のRelationshipがstatus: acceptedになっている相手
   def friends

@@ -49,5 +49,8 @@ Rails.application.routes.draw do
   # レビューの投稿・更新（訪問履歴から）
   post  "/visit_histories/:visit_history_id/review", to: "reviews#create", as: :visit_history_review
 
+  # 研究へのご協力のお願い（同意の説明）
+  get   "/research", to: "survey#research"
+
   root "survey#home"
 end

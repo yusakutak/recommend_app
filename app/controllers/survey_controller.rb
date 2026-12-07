@@ -108,7 +108,8 @@ class SurveyController < ApplicationController
         restaurants = HotpepperClient.import_and_search(
           **@conditions,
           keyword: [ @conditions[:keyword], @keyword ].compact_blank.join(" ").presence,
-          count: @keyword.present? ? SEARCH_FETCH_COUNT_WITH_KEYWORD : 20
+          # キーワード・エリアで絞り込むと件数が減るので、そのときは多めに取得する
+          count: @keyword.present? || @conditions[:keyword].present? ? SEARCH_FETCH_COUNT_WITH_KEYWORD : 20
         )
       rescue HotpepperClient::ApiError => e
         flash.now[:alert] = "飲食店検索でエラーが発生しました: #{e.message}"
@@ -119,6 +120,8 @@ class SurveyController < ApplicationController
       # （例：「うに」で「ぎゅうにく」を出す店）。店名・キャッチコピー・ジャンル・住所などに
       # キーワードを含む店だけを残す（Restaurant#matches_keyword?）
       restaurants = restaurants.select { |restaurant| restaurant.matches_keyword?(@keyword) } if @keyword.present?
+      # エリアも同じく、説明文に地名が出てくるだけの別の地域の店を除く（住所・アクセスで判定）
+      restaurants = restaurants.select { |restaurant| restaurant.in_area?(@conditions[:keyword]) }
       @restaurants = restaurants.first(SEARCH_MAX_RESULTS)
     else
       @restaurants = []

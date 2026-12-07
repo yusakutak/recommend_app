@@ -14,6 +14,17 @@ class Restaurant < ApplicationRecord
     {}
   end
 
+  # 指定したエリアの店か：エリアの語（スペース区切りなら全部）が、住所かアクセス（最寄り駅など）に含まれていればtrue
+  # HotPepperのキーワード検索は説明文も対象にするため、「吉祥寺店と同じ味」のように説明文に地名が出てくるだけの
+  # 別の地域の店も返ってくる。それをここで除く。エリアが未指定ならtrue
+  def in_area?(area)
+    terms = area.to_s.split(/[\s　]+/).reject(&:blank?).map { |term| self.class.normalize_for_search(term) }
+    return true if terms.empty?
+
+    text = self.class.normalize_for_search([ address, detail[:access] ].compact.join(" "))
+    terms.all? { |term| text.include?(term) }
+  end
+
   # 宴会で入れる最大人数（HotPepperの party_capacity）。情報が無ければnil
   def party_capacity
     value = detail[:party_capacity].to_i

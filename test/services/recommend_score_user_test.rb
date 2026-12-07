@@ -13,8 +13,8 @@ class RecommendScoreUserTest < ActiveSupport::TestCase
     Preference.create!(user: @user, category: @ramen, preference: 2)   # 40%（あまり好きではない）
   end
 
-  def shop(name, category, **detail)
-    Restaurant.create!(name: name, category: category, shop_id: name, detail_json: detail.to_json)
+  def shop(name, category, address: "東京都渋谷区道玄坂1-1", **detail)
+    Restaurant.create!(name: name, category: category, shop_id: name, address: address, detail_json: detail.to_json)
   end
 
   # HotPepperへの問い合わせを差し替えて、渡した条件と結果を返す
@@ -42,5 +42,14 @@ class RecommendScoreUserTest < ActiveSupport::TestCase
     izakaya_shop = shop("居酒屋の店", @izakaya)
     result, _sent = recommend(shops: [ washoku_shop, izakaya_shop ])
     assert_equal [ [ izakaya_shop, 100, 0 ], [ washoku_shop, 80, 0 ] ], result
+  end
+
+  test "説明文に地名が出てくるだけの、指定エリア外の店は除く" do
+    # 実際に「吉祥寺」で目黒区の店が出てきた例を再現
+    inside = shop("吉祥寺の店", @izakaya, address: "東京都武蔵野市吉祥寺本町1-1")
+    near = shop("御殿山の店", @izakaya, address: "東京都武蔵野市御殿山1-2-1", access: "JR吉祥寺駅南口徒歩3分")
+    outside = shop("自由が丘の店", @izakaya, address: "東京都目黒区自由が丘1-12-6", catch: "吉祥寺で人気の味")
+    result, _sent = recommend({ keyword: "吉祥寺" }, shops: [ inside, near, outside ])
+    assert_equal [ inside, near ].sort_by(&:id), result.map(&:first).sort_by(&:id)
   end
 end

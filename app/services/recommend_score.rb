@@ -7,6 +7,12 @@ class RecommendScore
   MAX_REVIEW_ADJUSTMENT = 20
   # 個人向けのおすすめで「好きなジャンル」として検索に使う最低マッチ率（アンケート3＝60%相当）
   MIN_RATE_FOR_SEARCH = 60
+  # グループスコア R(G,c) = A_c − λσ_c の λ（好みのばらつきをどれだけ差し引くか）
+  # 0.5：ばらつきが1.0（例：4と2に割れる）なら平均から0.5（アンケート半段階）を差し引く
+  GROUP_STDDEV_WEIGHT = 0.5
+  # 指定エリアの外の店を除くと件数が減るので、1ジャンルあたり多めに取得する
+  PER_GENRE_FOR_USER = 15
+  PER_GENRE_FOR_GROUP = 12
 
   # ユーザーのレビューから、ジャンルごとの補正値を計算する
   # 戻り値：{ category_id => 補正ポイント }（レビューが無いジャンルは含まない）
@@ -37,7 +43,7 @@ class RecommendScore
   # conditions：検索条件フォームの値（keyword / budget_code / features / time / party_size）
   #   ジャンルは条件として受け取らず、本人の好みから選ぶ
   # 戻り値：[[飲食店, マッチ率(%), 補正ポイント], ...]
-  def self.recommend_for_user(user, conditions, how_many = 12, genres: 3, per_genre: 10)
+  def self.recommend_for_user(user, conditions, how_many = 12, genres: 3, per_genre: PER_GENRE_FOR_USER)
     adjustments = review_adjustments(user)
 
     # マッチ率が60%以上のジャンルから、高い順に選ぶ（同じマッチ率の中ではランダム）
@@ -59,6 +65,9 @@ class RecommendScore
 
     good_restaurants = []
     restaurants.each do |restaurant|
+      # 説明文にエリア名が出てくるだけの、別の地域の店を除く（Restaurant#in_area?）
+      next unless restaurant.in_area?(conditions[:keyword])
+
       rate = match_rate(user, restaurant, adjustments)
       next if rate.nil?
 
@@ -70,8 +79,11 @@ class RecommendScore
     sorted.first(how_many)
   end
 
-  # グループ向け：論文第4章の計算式 R(G,c) = A_c / (1 + σ_c) で
+  # グループ向け：計算式 R(G,c) = A_c − λσ_c（λ = GROUP_STDDEV_WEIGHT）で
   # 1つのジャンル分のスコアを計算する（最小不幸度フィルタに該当する場合は0）
+  #   A_c：メンバーのスコアの平均、σ_c：標準偏差（好みのばらつき）
+  # 以前は A_c / (1 + σ_c) としていたが、ばらつきの影響が強すぎ、
+  # 全員が「どちらでもない」（3,3,3 → 3.0）が全員が好き（5,4,4 → 2.95）より上になってしまったため変更した
   #
   # 各メンバーのスコアは「レビュー補正込みのマッチ率 ÷ 20」（1〜5段階に戻した値）
   #   ・レビューが無ければアンケートの回答そのまま（例：4 → 4.0）
@@ -104,7 +116,7 @@ class RecommendScore
     variance = sum_of_squares / scores.length
     stddev = Math.sqrt(variance)
 
-    average / (1 + stddev)
+    average - GROUP_STDDEV_WEIGHT * stddev
   end
 
   # グループ向け：全ジャンルのスコアを計算して、高い順に並べる
@@ -130,7 +142,7 @@ class RecommendScore
   # グループ向け：スコア上位ジャンルについて、指定エリア（conditions）の飲食店をHotPepperから探す
   # ジャンルごとに問い合わせるので、最大で genres × per_genre 件になる
   # 戻り値：[[飲食店, そのジャンルのグループスコア], ...]（スコアが高いジャンルの店ほど前）
-  def self.recommend_restaurants_for_group(group, conditions, genres: 3, per_genre: 8)
+  def self.recommend_restaurants_for_group(group, conditions, genres: 3, per_genre: PER_GENRE_FOR_GROUP)
     top = recommend_for_group(group).first(genres)
     return [] if top.empty?
 
@@ -147,6 +159,8 @@ class RecommendScore
 
     results = []
     restaurants.each do |restaurant|
+      next unless restaurant.in_area?(conditions[:keyword]) # 別の地域の店を除く
+
       score = score_by_category_id[restaurant.category_id]
       results << [ restaurant, score ] if score
     end

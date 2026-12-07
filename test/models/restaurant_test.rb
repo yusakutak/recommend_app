@@ -32,6 +32,13 @@ class RestaurantTest < ActiveSupport::TestCase
     assert_not restaurant.matches_keyword?("うに 新宿")
   end
 
+  test "エリア：住所かアクセスにエリア名を含む店だけを、そのエリアの店とみなす" do
+    assert build_restaurant(name: "A", address: "東京都武蔵野市吉祥寺本町1-1").in_area?("吉祥寺")
+    assert build_restaurant(name: "B", address: "東京都武蔵野市御殿山1-2-1", access: "JR吉祥寺駅南口徒歩3分").in_area?("吉祥寺")
+    assert_not build_restaurant(name: "C", address: "東京都目黒区自由が丘1-12-6", catch: "吉祥寺で人気の味").in_area?("吉祥寺")
+    assert build_restaurant(name: "D", address: "東京都目黒区自由が丘1-12-6").in_area?("")
+  end
+
   test "全角・半角、大文字・小文字の違いは同じとみなす" do
     restaurant = build_restaurant(name: "スシ処 ＢＡＲ")
     assert restaurant.matches_keyword?("bar")

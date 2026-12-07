@@ -523,6 +523,19 @@ flowchart LR
 - 手動バックアップ: VM上で `bash ~/recommend_app/deploy/backup_db.sh`
 - バックアップはVM内にしかないため、VM自体を削除すると一緒に消える点に注意
 
+### メール送信とDBの確認（VM上で使う補助スクリプト）
+
+VMに `gcloud compute ssh recommend-app --zone us-west1-b` で入り、`deploy/` のスクリプトをホームにコピーして使う（`cp ~/recommend_app/deploy/{set_smtp,users,prefs,db}.sh ~/`）。
+
+| コマンド | 内容 |
+|---|---|
+| `bash ~/set_smtp.sh` | パスワード再設定メールの送信用Gmail（アプリ専用アカウント）とアプリパスワードを `deploy/.env` に保存し、再起動してテストメールを送る |
+| `bash ~/users.sh` | 件数・ユーザーごとの回答数/レビュー数/所属グループ・グループ一覧・レビュー一覧を表示（読み取り専用） |
+| `bash ~/prefs.sh` | アンケートの回答（ユーザー × ジャンルの好み）を表示（読み取り専用） |
+| `bash ~/db.sh` | 本番DBを読み取り専用で開き、SQLを直接打つ（`.quit` で終了） |
+
+手元のDB Browser for SQLiteで見る場合は、手元のPCで `gcloud compute scp recommend-app:/home/takei/backups/production-日付.sqlite3 . --zone us-west1-b` でバックアップを取得し、「読み取り専用で開く」で開く（個人情報を含むので、使い終わったら削除する）。
+
 ### デプロイ時に起きた問題と対処（記録）
 
 | 症状 | 原因 | 対処 |
@@ -645,7 +658,7 @@ Cloudflareは主に「大量アクセス（DDoS）からサーバーを守る」
 - **Rubyのバージョンアップ**: Ruby 3.2は2026年3月でサポートが終了しており、セキュリティ修正が出なくなっている。3.3以降への更新が望ましい
 - **独自ドメインとCloudflare**: 一般公開して利用者が増える場合は、独自ドメインを取得してCloudflare（無料プラン）経由にすると、DDoS対策やサーバーIPの秘匿ができる
 - **バックアップの外部保存**: 現在バックアップはVM内のみ。Cloud Storageなど別の場所にも保存するとより安全
-- **メール送信**: SMTPを設定していないため、パスワード再設定メールは届かない
+- **メール送信**: アプリ専用のGmail経由で送信している。Gmailの送信上限（1日500通程度）を超える規模になったら、SendGrid等の送信サービスに切り替える
 
 ---
 

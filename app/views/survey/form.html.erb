@@ -17,6 +17,9 @@
   <% @categories.each_with_index do |category, index| %>
     <div class="app-card">
       <strong><%= index + 1 %>. <%= category.category %></strong>
+      <% if category.examples %>
+        <br><small><%= category.examples %></small>
+      <% end %>
 
       <% current_value = @preferences_by_category_id[category.id]&.preference %>
       <div class="option-chips" style="margin-bottom:0;">

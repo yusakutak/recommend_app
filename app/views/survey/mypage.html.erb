@@ -32,13 +32,13 @@
 
 <% if @visits_waiting_for_review.any? %>
   <h3>レビュー待ちのお店</h3>
-  <p class="text-muted">レビューすると、あなたへのおすすめに反映されます</p>
+  <p>レビューすると、あなたへのおすすめに反映されます</p>
   <% @visits_waiting_for_review.each do |visit| %>
     <%= link_to visit_history_path(visit), style: "display:block;" do %>
       <div class="app-card" style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
         <div>
           <strong><%= visit.restaurant.name %></strong><br>
-          <small class="text-muted"><%= visit.visited_on %> 訪問</small>
+          <small><%= visit.visited_on %> 訪問</small>
         </div>
         <span class="match-label" style="white-space:nowrap;">★をつける</span>
       </div>
@@ -47,18 +47,18 @@
 <% end %>
 
 <h3>あなたへのおすすめ</h3>
-<p class="text-muted">あなたの好きなジャンル上位3つから、指定したエリアの飲食店をマッチ率の高い順に表示します</p>
+<p>あなたの好きなジャンル上位3つから、指定したエリアの飲食店をマッチ率の高い順に表示します</p>
 
 <%= render "survey/search_conditions", url: mypage_path, conditions: @conditions, submit_label: "この条件でおすすめを表示" %>
 
 <% if @recommended_restaurants.nil? %>
-  <p class="text-muted">エリアを入力すると、おすすめが表示されます。</p>
+  <p>エリアを入力すると、おすすめが表示されます。</p>
 <% elsif @answered_count.zero? %>
-  <p class="text-muted">まだアンケートに回答していません。<%= link_to "食事嗜好アンケート", form_path %>に回答すると、おすすめが表示されます。</p>
+  <p>まだアンケートに回答していません。<%= link_to "食事嗜好アンケート", form_path %>に回答すると、おすすめが表示されます。</p>
 <% elsif @recommended_restaurants.empty? %>
-  <p class="text-muted">条件に一致する飲食店が見つかりませんでした。エリアや条件を変えて試してみてください。</p>
+  <p>条件に一致する飲食店が見つかりませんでした。エリアや条件を変えて試してみてください。</p>
 <% else %>
-  <p class="text-muted"><%= @recommended_restaurants.size %>件見つかりました</p>
+  <p><%= @recommended_restaurants.size %>件見つかりました</p>
   <div class="restaurant-grid">
     <% @recommended_restaurants.each do |restaurant, rate, adjustment| %>
       <div class="restaurant-grid-item">
@@ -74,10 +74,9 @@
             <strong><%= restaurant.name %></strong><br>
             <%= restaurant.category.category %>　<span class="match-label">マッチ率 <%= rate %>%</span>
             <% if adjustment != 0 %>
-              <small class="text-muted">（レビュー反映 <%= format("%+d", adjustment) %>）</small>
-            <% end %><br>
-            <small class="text-muted"><%= restaurant.address %></small>
-            <% if restaurant.party_capacity %><br><small class="text-muted">宴会 最大<%= restaurant.party_capacity %>名</small><% end %>
+              <small>（レビュー反映 <%= format("%+d", adjustment) %>）</small>
+            <% end %>
+            <%= render "survey/restaurant_card_info", restaurant: restaurant %>
           </div>
         <% end %>
       </div>

@@ -27,13 +27,6 @@
     <%= f.password_field :password_confirmation, class: "session-field", autocomplete: "new-password" %>
   </div>
 
-  <%# 研究への協力の同意（チェックしないと登録できない） %>
-  <div class="field">
-    <p>このアプリは卒業研究のために運用しています。登録する前に<%= link_to "「研究へのご協力のお願い」", research_path, target: "_blank", rel: "noopener" %>をお読みください。</p>
-    <%= f.check_box :research_consent %>
-    <%= f.label :research_consent, "「研究へのご協力のお願い」を読み、研究への協力に同意します" %>
-  </div>
-
   <div class="actions">
     <%= f.submit "アカウント作成", class: "btn btn-primary session-field"  %>
   </div>

@@ -1,14 +1,22 @@
 /**
- * 卒業研究「今日の食事決めたろう」評価アンケート（事前・事後）を Google フォームとして自動作成する
+ * 卒業研究「今日の食事決めたろう」の実験用 Google フォームを3つ自動作成する
+ *   ① 研究協力の同意フォーム（アプリに登録する前に回答）
+ *   ② 事前アンケート（登録・好みのアンケートの後、おすすめを使う前に回答）
+ *   ③ 事後アンケート（利用期間の終了後に回答）
+ * ※ 同意はアプリでは取らず、①のフォームで取る。アプリは登録した時点から記録を取るため、①を一番最初にする
  *
  * 使い方:
  *   1. https://script.google.com を開き「新しいプロジェクト」
  *   2. 最初からあるコードを全部消して、このファイルの中身を貼り付けて保存
  *   3. 上の関数選択で createAllForms を選び「実行」→ Googleアカウントの権限を許可
- *   4. 「実行ログ」に事前・事後フォームの「回答用URL」「編集用URL」「集計シートURL」が出る
- *   5. Googleドライブに2つのフォームと、回答が自動で入るスプレッドシートが作られる
+ *   4. 「実行ログ」に3つのフォームの「回答用URL」「編集用URL」「集計シートURL」が出る
+ *   5. 参加者には ① の回答用URLだけを送ればよい（① の回答後の画面に、アプリと ② のURLが出る）
+ *      ③ の回答用URLは、利用期間の終わりに送る
  *      （フォームが「未公開」になっていたら、編集画面右上の「公開」を押す）
  */
+
+// アプリのURL（同意フォームの回答後に案内する）
+const APP_URL = 'https://136-87-74-166.sslip.io';
 
 // 5段階リッカート尺度（全設問で共通にして、事前・事後を同じ物差しで比べられるようにする）
 const SCALE5 = [
@@ -40,35 +48,63 @@ const GROUP_ITEMS = [
   '全員が納得できる店に決まることが多い',
 ];
 
-// System Usability Scale（SUS）日本語版。奇数番は肯定、偶数番は否定の文言
-const SUS_ITEMS = [
-  'このアプリをしばしば使いたいと思う',
-  'このアプリは不必要なほど複雑だと感じた',
-  'このアプリは容易に使いこなせると思った',
-  'このアプリを使うには、詳しい人のサポートが必要だと感じた',
-  'このアプリのさまざまな機能はよくまとまっていると感じた',
-  'このアプリには一貫性のないところが多いと感じた',
-  'たいていの人は、このアプリの使い方をすぐに覚えられると思う',
-  'このアプリはとても扱いにくいと感じた',
-  'このアプリを使うことに自信があると感じた',
-  'このアプリを使い始める前に、多くのことを覚える必要があった',
-];
-
 function createAllForms() {
   const pre = createPreForm_();
   const post = createPostForm_();
-  [['事前', pre], ['事後', post]].forEach(([label, r]) => {
+  // 同意フォームの回答後の画面に事前アンケートのURLを出すため、最後に作る
+  const consent = createConsentForm_(pre.form.getPublishedUrl());
+  [['① 同意', consent], ['② 事前', pre], ['③ 事後', post]].forEach(([label, r]) => {
     Logger.log('【%s】回答用URL: %s', label, r.form.getPublishedUrl());
     Logger.log('【%s】編集用URL: %s', label, r.form.getEditUrl());
     Logger.log('【%s】集計シートURL: %s', label, r.sheet.getUrl());
   });
 }
 
-// ---------------------------------------------------------------- 事前アンケート
+// ---------------------------------------------------------------- ① 研究協力の同意フォーム
+function createConsentForm_(preUrl) {
+  const form = FormApp.create('【最初に】研究へのご協力のお願い（同意フォーム）');
+  form.setDescription(
+    '中央大学 国際情報学部の卒業研究「グループベースの飲食店推薦システム“今日の食事決めたろう”の開発と効用検証」への' +
+    'ご協力のお願いです。アプリに登録する前に、以下をお読みのうえ、同意いただける場合はご回答ください。（所要時間：約1分）'
+  );
+  form.setConfirmationMessage(
+    'ご協力ありがとうございます。次の順番で進めてください。\n' +
+    '1. アプリ（' + APP_URL + '）で、いま入力したユーザーIDで新規登録する\n' +
+    '2. 登録の直後に出る「好みのアンケート」（17ジャンル）に答える\n' +
+    '3. おすすめを表示する前に、事前アンケートに答える：' + preUrl + '\n' +
+    '4. その後1〜2週間、お店選びにアプリを使う（最後に事後アンケートをお送りします）'
+  );
+
+  form.addSectionHeaderItem().setTitle('研究の内容と、記録する情報について').setHelpText(
+    '・研究の目的：グループで食事に行くとき、メンバー全員の好みを考えたお店選びをアプリで手助けできるかを調べます。\n' +
+    '・お願いすること：アプリへの登録と好みのアンケート、事前・事後アンケート（各5〜10分）、' +
+    '約1〜2週間、普段のお店選びにアプリを使うこと（行ったお店のレビュー、グループでのお店選びなど）。\n' +
+    '・記録する情報：アプリのユーザーIDとメールアドレス（ログインとパスワード再設定のため）、好みのアンケートの回答、' +
+    '行ったお店とレビュー、フレンド・グループ、ログインの回数と日時、アプリを使った日、事前・事後アンケートの回答。' +
+    '氏名・位置情報は記録しません。パスワードは元に戻せない形で保存するため、研究者を含め誰も見ることはできません。\n' +
+    '・使い道：卒業研究（論文・学会発表）のためだけに使い、研究者以外に渡しません。' +
+    '論文には、統計的に処理した結果と、個人が特定できない形に加工した感想のみを載せます。\n' +
+    '・削除：研究が終わったら（卒業論文の提出・発表後）、記録した情報は削除します。\n' +
+    '・安全対策：通信は暗号化し、ログインの試行回数も制限しています。リスクは低く抑えていますが、ゼロにはできません。' +
+    '念のため、他のサービスと同じパスワードは使わないでください。\n' +
+    '・参加は自由です。参加しなくても、途中でやめても不利益はありません。' +
+    '参加した後でも、研究者に連絡すれば同意を取り消して、データを削除できます。\n' +
+    '・アプリの利用は無料ですが、実際にお店で飲食した代金はご自身の負担となります。\n' +
+    '・問い合わせ先：竹井 佑朔（中央大学 国際情報学部 国際情報学科）a23.ke5t@g.chuo-u.ac.jp　指導教員：飯尾 淳'
+  );
+  form.addCheckboxItem().setTitle('上記の内容を読み、研究への協力に同意しますか？')
+    .setChoiceValues(['同意する']).setRequired(true);
+  addRespondentCode_(form, 'これからアプリで登録するユーザーID',
+    '半角英数字と_（4〜20文字）。このIDでアプリに登録してください。事前・事後アンケートと利用記録をひも付けるために使います');
+
+  return { form: form, sheet: linkSheet_(form, '【同意】研究協力の同意（回答）') };
+}
+
+// ---------------------------------------------------------------- ② 事前アンケート
 function createPreForm_() {
   const form = FormApp.create('【事前】食事の店決めに関するアンケート');
   form.setDescription(
-    '卒業研究「飲食店推薦アプリ」の効果を検証するためのアンケートです。\n' +
+    '卒業研究「飲食店推薦アプリ」の効果を検証するためのアンケートです。同意フォームに回答した方が対象です。\n' +
     'アプリでアカウント登録と、アプリ内の「好みのアンケート」（17ジャンル）が終わったら、' +
     'マイページでエリアを入力しておすすめを表示する前にご回答ください。（所要時間：約5分）'
   );
@@ -79,9 +115,7 @@ function createPreForm_() {
     '※パスワードを忘れた場合は、ログイン画面の「Forgot your password?」から再設定できます。'
   );
 
-  addConsent_(form);
-
-  form.addPageBreakItem().setTitle('あなたについて');
+  form.addSectionHeaderItem().setTitle('あなたについて');
   addRespondentCode_(form);
   form.addMultipleChoiceItem().setTitle('年代')
     .setChoiceValues(['10代', '20代', '30代', '40代以上']).setRequired(true);
@@ -110,19 +144,17 @@ function createPreForm_() {
   return { form: form, sheet: linkSheet_(form, '【事前】店決めアンケート（回答）') };
 }
 
-// ---------------------------------------------------------------- 事後アンケート
+// ---------------------------------------------------------------- ③ 事後アンケート
 function createPostForm_() {
   const form = FormApp.create('【事後】飲食店推薦アプリの利用に関するアンケート');
   form.setDescription(
-    '卒業研究「飲食店推薦アプリ」の効果を検証するためのアンケートです。\n' +
+    '卒業研究「飲食店推薦アプリ」の効果を検証するためのアンケートです。同意フォームに回答した方が対象です。\n' +
     '利用期間の終了後にご回答ください。（所要時間：約10分）'
   );
   form.setProgressBar(true);
   form.setConfirmationMessage('ご回答ありがとうございました。ご協力に感謝します。');
 
-  addConsent_(form);
-
-  form.addPageBreakItem().setTitle('利用状況');
+  form.addSectionHeaderItem().setTitle('利用状況');
   addRespondentCode_(form);
   form.addMultipleChoiceItem().setTitle('利用期間中に、このアプリで店を探した回数')
     .setChoiceValues(['1〜2回', '3〜5回', '6〜10回', '11回以上']).setRequired(true);
@@ -165,8 +197,7 @@ function createPostForm_() {
     ]));
   addTimeQuestion_(form, 'このアプリでグループの店を決めたとき、決まるまでにかかった時間はどのくらいですか');
 
-  const susPage = form.addPageBreakItem().setTitle('アプリ全体の使いやすさ');
-  addLikertGrid_(form, 'あてはまるものを選んでください', SUS_ITEMS);
+  const usePage = form.addPageBreakItem().setTitle('アプリ全体について');
   addLikertGrid_(form, '今後の利用について', [
     '今後もこのアプリを使いたい',
     '友人にこのアプリを勧めたい',
@@ -174,7 +205,7 @@ function createPostForm_() {
 
   groupUsed.setChoices([
     groupUsed.createChoice('使った', groupPage),
-    groupUsed.createChoice('使っていない', susPage),
+    groupUsed.createChoice('使っていない', usePage),
   ]);
 
   form.addPageBreakItem().setTitle('自由記述');
@@ -189,27 +220,14 @@ function createPostForm_() {
 }
 
 // ---------------------------------------------------------------- 共通部品
-function addConsent_(form) {
-  form.addSectionHeaderItem().setTitle('研究へのご協力のお願い').setHelpText(
-    '・このアンケートは卒業研究の評価のみに使用します。\n' +
-    '・回答は任意です。途中でやめても不利益はありません。\n' +
-    '・事前・事後の回答をひも付けるため、アプリのユーザーIDをお聞きします。' +
-    'メールアドレスは収集しません。\n' +
-    '・論文では統計的に処理した結果と、個人が特定できない形に加工した自由記述のみを掲載します。\n' +
-    '・回答後でも、研究者に申し出れば回答を削除できます。'
-  );
-  form.addCheckboxItem().setTitle('上記に同意しますか？')
-    .setChoiceValues(['同意して回答する']).setRequired(true);
-}
-
-function addRespondentCode_(form) {
+function addRespondentCode_(form, title, help) {
   const validation = FormApp.createTextValidation()
     .requireTextMatchesPattern('^[A-Za-z0-9_]{4,20}$')
     .setHelpText('半角英数字と_（4〜20文字）で、@を付けずに入力してください')
     .build();
   form.addTextItem()
-    .setTitle('アプリのユーザーID')
-    .setHelpText('事前・事後アンケートと利用記録をひも付けるためだけに使います（@は不要）')
+    .setTitle(title || 'アプリのユーザーID')
+    .setHelpText(help || '同意フォーム・事前・事後アンケートと利用記録をひも付けるためだけに使います（@は不要）')
     .setValidation(validation)
     .setRequired(true);
 }

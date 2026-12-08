@@ -5,11 +5,9 @@ require "test_helper"
 class SignupFlowTest < ActionDispatch::IntegrationTest
   test "新規登録の直後はアンケートへ進み、回答を保存するとマイページへ進む" do
     post user_registration_path, params: {
-      user: { user_code: "new_user", email: "new@example.com", password: "password123", password_confirmation: "password123",
-              research_consent: "1" }
+      user: { user_code: "new_user", email: "new@example.com", password: "password123", password_confirmation: "password123" }
     }
     assert_redirected_to form_path(welcome: 1)
-    assert_not_nil User.find_by(user_code: "new_user").research_consented_at
 
     follow_redirect!
     assert_match "登録ありがとうございます", response.body

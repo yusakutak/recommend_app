@@ -1,0 +1,18 @@
+<%# 店の一覧のカードに出す、比べるための情報（予算・アクセス・飲み放題など） %>
+<% if restaurant.budget_label %>
+  <br><small>予算目安 <%= restaurant.budget_label %></small>
+<% end %>
+<br><small><%= truncate(restaurant.access || restaurant.address, length: 40) %></small>
+<% if restaurant.feature_labels.any? || restaurant.party_capacity %>
+  <div class="feature-tags">
+    <% restaurant.feature_labels.each do |label| %>
+      <span class="feature-tag"><%= label %></span>
+    <% end %>
+    <% if restaurant.party_capacity %>
+      <span class="feature-tag">宴会 最大<%= restaurant.party_capacity %>名</span>
+    <% end %>
+  </div>
+<% end %>
+<% if restaurant.free_drink_note %>
+  <small>飲み放題：<%= truncate(restaurant.free_drink_note, length: 45) %></small>
+<% end %>

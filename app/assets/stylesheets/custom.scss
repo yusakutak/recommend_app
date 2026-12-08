@@ -423,6 +423,63 @@ details[open] > .toggle-button::after {
   font-size: 0.8em;
 }
 
+/* ログイン画面：入力欄をPC・スマホとも真ん中の1列にそろえる */
+.session-form {
+  max-width: 320px;
+  margin: 0 auto;
+
+  .session-field {
+    width: 100%;
+  }
+}
+
+/* お知らせ・エラー：色付きの枠は付けず、黒い文字だけで出す */
+.flash-message {
+  color: #000;
+  margin: 10px 0;
+}
+
+#error_explanation {
+  color: #000;
+  margin-bottom: 15px;
+
+  h2 {
+    font-size: 1em;
+    font-weight: bold;
+    margin: 0 0 5px;
+  }
+
+  ul {
+    padding-left: 20px;
+    margin: 0;
+  }
+}
+
+/* フレンド申請：承認・拒否のボタンを横に並べる */
+.request-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+
+  form {
+    margin: 0;
+  }
+}
+
+/* 店の一覧のカード：飲み放題・個室などのしるし */
+.feature-tags {
+  margin: 4px 0 2px;
+}
+
+.feature-tag {
+  display: inline-block;
+  border: 1px solid #000;
+  border-radius: 4px;
+  padding: 0 5px;
+  margin: 0 3px 3px 0;
+  font-size: 0.75em;
+}
+
 /* ===== スマートフォン向け（幅767px以下） ===== */
 
 @media (max-width: 767px) {
@@ -600,5 +657,5 @@ details[open] > .toggle-button::after {
   border-top: 1px solid #e0e0e0;
   text-align: center;
   font-size: 0.9em;
-  color: #777;
+  color: #000;
 }

@@ -6,7 +6,7 @@
 </div>
 
 <% if @visit_histories.empty? %>
-  <p class="text-muted">まだ訪問履歴がありません。お店の詳細ページで「この店に行った」を押すと記録されます。</p>
+  <p>まだ訪問履歴がありません。お店の詳細ページで「この店に行った」を押すと記録されます。</p>
 <% else %>
   <% @visit_histories.each do |visit| %>
     <% review = @reviews_by_restaurant_id[visit.restaurant_id] %>
@@ -14,7 +14,7 @@
       <div class="app-card" style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
         <div>
           <strong><%= visit.restaurant.name %></strong><br>
-          <small class="text-muted"><%= visit.visited_on %>　<%= visit.restaurant.category.category %></small>
+          <small><%= visit.visited_on %>　<%= visit.restaurant.category.category %></small>
         </div>
         <% if review %>
           <span style="white-space:nowrap;"><%= "★" * review.rating %><span style="color:#ccc;"><%= "★" * (5 - review.rating) %></span></span>

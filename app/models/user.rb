@@ -5,13 +5,6 @@ class User < ApplicationRecord
   devise :database_authenticatable, :registerable,
          :recoverable, :rememberable, :validatable, :trackable
 
-  # 新規登録の画面で「研究への協力に同意する」にチェックしてもらう（Users::RegistrationsController が必須にする）
-  # チェックされていれば、同意した日時を research_consented_at に保存する
-  attr_accessor :research_consent, :research_consent_required
-  validates :research_consent, acceptance: { allow_nil: false, message: "（研究への協力への同意）にチェックしてください" },
-                               on: :create, if: :research_consent_required
-  before_create { self.research_consented_at ||= Time.current if research_consent.to_s == "1" }
-
   # フレンド検索用のユーザーID（半角英数字と_、4〜20文字、重複不可、登録後は変更不可）
   validates :user_code,
             presence: { message: "を入力してください" },

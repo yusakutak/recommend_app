@@ -1,6 +1,6 @@
 <h1>パスワードの再設定</h1>
 
-<p class="text-muted">登録したメールアドレスを入力してください。パスワードを再設定するためのリンクをメールでお送りします。</p>
+<p>登録したメールアドレスを入力してください。パスワードを再設定するためのリンクをメールでお送りします。</p>
 
 <%= form_for(resource, as: resource_name, url: password_path(resource_name), html: { method: :post }) do |f| %>
   <%= render "users/shared/error_messages", resource: resource %>

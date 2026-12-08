@@ -9,9 +9,9 @@
 
 <h3>グループへのおすすめ</h3>
 <% if @ranked_categories.empty? %>
-  <p class="text-muted">メンバー全員が回答済みで、誰も「嫌い」にしていないジャンルがまだありません。メンバー全員にアンケートへの回答をお願いしてください。</p>
+  <p>メンバー全員が回答済みで、誰も「嫌い」にしていないジャンルがまだありません。メンバー全員にアンケートへの回答をお願いしてください。</p>
 <% else %>
-  <p class="text-muted">
+  <p>
     みんなの好みが近いジャンル（アンケートとレビューから計算）：
     <% @ranked_categories.each_with_index do |(category, score), index| %>
       <strong><%= index + 1 %>. <%= category.category %></strong>（スコア <%= score.round(2) %>）
@@ -22,11 +22,11 @@
 <% if @ranked_categories.empty? %>
   <%# 上でメッセージ表示済み %>
 <% elsif @recommended_restaurants.nil? %>
-  <p class="text-muted">エリアを入力すると、おすすめが表示されます。</p>
+  <p>エリアを入力すると、おすすめが表示されます。</p>
 <% elsif @recommended_restaurants.empty? %>
-  <p class="text-muted">条件に一致する飲食店が見つかりませんでした。エリアや条件を変えて試してみてください。</p>
+  <p>条件に一致する飲食店が見つかりませんでした。エリアや条件を変えて試してみてください。</p>
 <% else %>
-  <p class="text-muted"><%= @recommended_restaurants.size %>件見つかりました</p>
+  <p><%= @recommended_restaurants.size %>件見つかりました</p>
   <div class="restaurant-grid">
     <% @recommended_restaurants.each do |restaurant, score| %>
       <div class="restaurant-grid-item">
@@ -40,9 +40,8 @@
               <% end %>
             </div>
             <strong><%= restaurant.name %></strong><br>
-            <%= restaurant.category.category %>　<span class="match-label">スコア <%= score.round(2) %></span><br>
-            <small class="text-muted"><%= restaurant.address %></small>
-            <% if restaurant.party_capacity %><br><small class="text-muted">宴会 最大<%= restaurant.party_capacity %>名</small><% end %>
+            <%= restaurant.category.category %>　<span class="match-label">スコア <%= score.round(2) %></span>
+            <%= render "survey/restaurant_card_info", restaurant: restaurant %>
           </div>
         <% end %>
       </div>

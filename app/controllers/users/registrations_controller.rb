@@ -47,13 +47,7 @@ class Users::RegistrationsController < Devise::RegistrationsController
   # フォームの「ユーザーID」「メールアドレス」欄をDeviseの登録処理で受け取れるように許可する
   # ※ログインの入力欄を :login にしたため、Deviseは email を自動では許可しなくなっている
   def configure_sign_up_params
-    devise_parameter_sanitizer.permit(:sign_up, keys: [ :user_code, :email, :research_consent ])
-  end
-
-  # 画面からの新規登録では、研究への協力の同意（チェック）を必須にする
-  def build_resource(hash = {})
-    super
-    resource.research_consent_required = true if action_name == "create"
+    devise_parameter_sanitizer.permit(:sign_up, keys: [ :user_code, :email ])
   end
 
   # アカウント編集ではメールアドレス・パスワードのみ変更できる（ユーザーIDは変更不可）

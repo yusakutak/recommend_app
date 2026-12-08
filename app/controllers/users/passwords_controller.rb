@@ -8,6 +8,10 @@ class Users::PasswordsController < Devise::PasswordsController
   rate_limit to: 5, within: 1.hour, only: :create,
              with: -> { redirect_to new_user_password_path, alert: "再設定の試行回数が多すぎます。しばらくしてからもう一度お試しください。" }
 
+  # メールのリンクを、ログインしたままのブラウザで開いた場合でも再設定の画面を出す
+  # （Deviseは標準ではログイン中だと再設定の画面に入れず、別の画面へ移動してしまうため、先にログアウトする）
+  prepend_before_action :sign_out_before_reset, only: [ :edit, :update ]
+
   # メールの送信に失敗したときの例外（接続できない・認証に失敗した・時間切れなど）
   MAIL_DELIVERY_ERRORS = [
     Errno::ECONNREFUSED, Errno::ECONNRESET, Errno::ETIMEDOUT, SocketError,
@@ -20,5 +24,11 @@ class Users::PasswordsController < Devise::PasswordsController
     Rails.logger.error("パスワード再設定メールの送信に失敗: #{e.class}: #{e.message}")
     redirect_to new_user_password_path,
                 alert: "メールを送信できませんでした。時間をおいてもう一度お試しいただくか、研究者（管理者）に連絡してください。"
+  end
+
+  private
+
+  def sign_out_before_reset
+    sign_out(resource_name) if user_signed_in?
   end
 end

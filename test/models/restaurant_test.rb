@@ -58,4 +58,25 @@ class RestaurantTest < ActiveSupport::TestCase
     assert build_restaurant(name: "十方", genre_catch: "海鮮/本鮪/うに/宴会").matches_keyword?("うに")
     assert build_restaurant(name: "おすし処 まる").matches_keyword?("すし")
   end
+
+  # ---- 一覧のカードに出す情報 ----
+  test "飲み放題・食べ放題・個室が「あり」の店はしるしを出す" do
+    restaurant = build_restaurant(name: "A", free_drink: "あり ：2時間飲み放題1500円", free_food: "なし", private_room: "あり")
+    assert_equal %w[飲み放題 個室], restaurant.feature_labels
+  end
+
+  test "飲み放題の説明文だけを取り出す" do
+    assert_equal "2時間飲み放題1500円", build_restaurant(name: "A", free_drink: "あり ：2時間飲み放題1500円").free_drink_note
+    assert_equal "コース利用時", build_restaurant(name: "B", free_drink: "あり：コース利用時").free_drink_note
+    assert_nil build_restaurant(name: "C", free_drink: "あり").free_drink_note
+    assert_nil build_restaurant(name: "D", free_drink: "なし").free_drink_note
+  end
+
+  test "予算とアクセスは情報が無ければnil" do
+    restaurant = build_restaurant(name: "A", budget: "3001～4000円", access: "新宿駅徒歩3分")
+    assert_equal "3001～4000円", restaurant.budget_label
+    assert_equal "新宿駅徒歩3分", restaurant.access
+    assert_nil build_restaurant(name: "B").budget_label
+    assert_nil build_restaurant(name: "B").access
+  end
 end

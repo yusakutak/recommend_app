@@ -6,9 +6,9 @@
 <h3>&#127860; 料理ジャンル別の好み</h3>
 
 <% if @preferences.empty? %>
-  <p class="text-muted">まだアンケートの回答がありません。</p>
+  <p>まだアンケートの回答がありません。</p>
 <% else %>
-  <p class="text-muted"><small>アンケートの回答に、お店のレビュー（★4・5で上昇、★1・2で低下）を反映した値です。</small></p>
+  <p><small>アンケートの回答に、お店のレビュー（★4・5で上昇、★1・2で低下）を反映した値です。</small></p>
   <% @preferences.each do |preference| %>
     <% base = preference.preference * 20 %>
     <% adjustment = @adjustments[preference.category_id].to_i %>
@@ -19,7 +19,7 @@
         <span><%= preference.category.category %></span>
         <span>
           <% if adjustment != 0 && preference.preference > 1 %>
-            <small class="text-muted">アンケート <%= base %>% →</small>
+            <small>アンケート <%= base %>% →</small>
           <% end %>
           <%= rate %>%
         </span>

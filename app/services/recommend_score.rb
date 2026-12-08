@@ -10,6 +10,8 @@ class RecommendScore
   # グループスコア R(G,c) = A_c − λσ_c の λ（好みのばらつきをどれだけ差し引くか）
   # 0.5：ばらつきが1.0（例：4と2に割れる）なら平均から0.5（アンケート半段階）を差し引く
   GROUP_STDDEV_WEIGHT = 0.5
+  # 人数が多いときに λ を小さくするための係数（group_stddev_weight を参照）
+  GROUP_STDDEV_WEIGHT_LIMIT = 0.9
   # 指定エリアの外の店を除くと件数が減るので、1ジャンルあたり多めに取得する
   PER_GENRE_FOR_USER = 15
   PER_GENRE_FOR_GROUP = 12
@@ -79,8 +81,8 @@ class RecommendScore
     sorted.first(how_many)
   end
 
-  # グループ向け：計算式 R(G,c) = A_c − λσ_c（λ = GROUP_STDDEV_WEIGHT）で
-  # 1つのジャンル分のスコアを計算する（最小不幸度フィルタに該当する場合は0）
+  # グループ向け：計算式 R(G,c) = A_c − λσ_c（λ は人数で決まる。group_stddev_weight）で
+  # 1つのジャンル分のスコアを計算する（除外に該当する場合は0）
   #   A_c：メンバーのスコアの平均、σ_c：標準偏差（好みのばらつき）
   # 以前は A_c / (1 + σ_c) としていたが、ばらつきの影響が強すぎ、
   # 全員が「どちらでもない」（3,3,3 → 3.0）が全員が好き（5,4,4 → 2.95）より上になってしまったため変更した
@@ -96,12 +98,17 @@ class RecommendScore
       preference = member.preference_for(category)
       adjustment = adjustments_by_user_id.fetch(member.id, {})[category.id]
       rate = rate_for_preference(preference, adjustment)
-      # 最小不幸度フィルタ：誰か1人でも未回答、または「嫌い・アレルギー（1）」なら候補にしない
+      # 除外の仕組み：誰か1人でも未回答、または「嫌い・アレルギー（1）」なら候補にしない
       # （レビューで★5を付けていても、アンケートで1と答えたジャンルは除外したまま）
       return 0 if rate.nil?
       scores << rate / 20.0
     end
 
+    group_score_from_scores(scores)
+  end
+
+  # メンバーのスコア（1〜5）の配列から R = 平均 − λ × ばらつき を計算する
+  def self.group_score_from_scores(scores)
     sum = 0
     scores.each do |score|
       sum = sum + score
@@ -116,7 +123,21 @@ class RecommendScore
     variance = sum_of_squares / scores.length
     stddev = Math.sqrt(variance)
 
-    average - GROUP_STDDEV_WEIGHT * stddev
+    average - group_stddev_weight(scores.length) * stddev
+  end
+
+  # 人数に応じた λ ＝ min(0.5, 0.9 ÷ √(人数−1))
+  #
+  # 「誰も下がっていないなら順位も下げない」ことを、どの人数でも守るため
+  # （例：(4,2,2,2,2,2) から1人が5に上がった (5,2,2,2,2,2) が、元より下にならないようにする）
+  # 1人だけ点数が上がると、平均は 1/人数 だけ増え、ばらつきは最大で √(人数−1)/人数 増える。
+  # そのため λ が 1/√(人数−1) 以上だと、順位が逆に下がってしまう（全組み合わせで計算して確認）
+  #   2〜4人：0.5（上限 1.0 / 0.71 / 0.58 より小さい）
+  #   5人：0.45　6人：0.40　10人：0.30
+  def self.group_stddev_weight(member_count)
+    return GROUP_STDDEV_WEIGHT if member_count <= 1
+
+    [ GROUP_STDDEV_WEIGHT, GROUP_STDDEV_WEIGHT_LIMIT / Math.sqrt(member_count - 1) ].min
   end
 
   # グループ向け：全ジャンルのスコアを計算して、高い順に並べる
@@ -165,7 +186,23 @@ class RecommendScore
       results << [ restaurant, score ] if score
     end
 
-    # sort_byは安定ソートではないので、元の並び順(index)も比較に含めてHotPepperの並びを保つ
-    results.each_with_index.sort_by { |(_restaurant, score), index| [ -score, index ] }.map(&:first)
+    interleave_tied_genres(results)
+  end
+
+  # 表示の順番を決める（スコアの計算やジャンルの選び方は変えない）
+  #   ・グループの点数が高いジャンルの店から順に並べる
+  #   ・点数が（小数第2位まで）同じジャンルどうしは、公平のため1件ずつ交互に並べる
+  #     例：居酒屋・イタリアン・フレンチが同点 → 居酒屋1件目 → イタリアン1件目 → フレンチ1件目 → 居酒屋2件目 …
+  #     （片方のジャンルを出し切ってから次を出すと、そのジャンルを好きな人だけが毎回優遇されるため）
+  #   ・同じジャンルの中は、HotPepperの並び順のまま
+  # results：[[飲食店, そのジャンルのグループスコア], ...]（HotPepperの並び順）
+  def self.interleave_tied_genres(results)
+    by_score = results.group_by { |_restaurant, score| score.round(2) }
+
+    by_score.keys.sort.reverse.flat_map do |score|
+      lists = by_score[score].group_by { |restaurant, _score| restaurant.category_id }.values
+      longest = lists.map(&:length).max
+      (0...longest).flat_map { |i| lists.filter_map { |list| list[i] } }
+    end
   end
 end

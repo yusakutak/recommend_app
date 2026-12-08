@@ -31,6 +31,33 @@ class Restaurant < ApplicationRecord
     value.positive? ? value : nil
   end
 
+  # 予算の目安（HotPepperの「ディナーの平均予算」。例：3001～4000円）。情報が無ければnil
+  def budget_label
+    detail[:budget].presence
+  end
+
+  # 最寄り駅からのアクセス（例：JR新宿駅東口より徒歩3分）。情報が無ければnil
+  def access
+    detail[:access].presence
+  end
+
+  # 一覧のカードに出す設備のしるし（HotPepperの値が「あり」「あり ：説明文」のものだけ）
+  FEATURE_LABELS = { free_drink: "飲み放題", free_food: "食べ放題", private_room: "個室" }.freeze
+
+  def feature_labels
+    FEATURE_LABELS.filter_map { |key, label| label if detail[key].to_s.start_with?("あり") }
+  end
+
+  # 飲み放題の説明文（例：2時間飲み放題1500円）。「あり」だけで説明が無い店はnil
+  def free_drink_note
+    feature_note(:free_drink)
+  end
+
+  # 食べ放題の説明文。説明が無い店はnil
+  def free_food_note
+    feature_note(:free_food)
+  end
+
   # キーワード検索の絞り込み用：キーワードの単語が「全部」、店の主な情報のどこかに含まれていればtrue
   # HotPepperのキーワード検索は店ページの説明文全体からあいまいに探すため、
   # 「うに」で「ぎゅうにく」を出す店がヒットするなど、関係ない店が混ざる。それをここで除く
@@ -63,5 +90,15 @@ class Restaurant < ApplicationRecord
     else
       /#{escaped}/
     end
+  end
+
+  private
+
+  # HotPepperの「あり ：説明文」から説明文だけを取り出す
+  def feature_note(key)
+    value = detail[key].to_s
+    return nil unless value.start_with?("あり")
+
+    value.sub(/\Aあり\s*[:：]?\s*/, "").strip.presence
   end
 end

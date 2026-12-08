@@ -1,8 +1,9 @@
 <h1>ログイン</h1>
 
+<div class="session-form">
 <%= form_for(resource, as: resource_name, url: session_path(resource_name)) do |f| %>
   <div class="field">
-    <%= f.label :login, "ユーザーID または メールアドレス" %><br />
+    <%= f.label :login, "ユーザーID または 登録済みのメールアドレス" %><br />
     <%= f.text_field :login, class: "session-field", autofocus: true, autocomplete: "username", autocapitalize: "none", placeholder: "例: taro_123" %>
   </div>
 
@@ -14,7 +15,7 @@
   <% if devise_mapping.rememberable? %>
     <div class="field">
       <%= f.check_box :remember_me %>
-      <%= f.label :"保存する", class: "session-field" %>
+      <%= f.label :"保存する" %>
     </div>
   <% end %>
 
@@ -24,3 +25,4 @@
 <% end %>
 
 <%= render "users/shared/links" %>
+</div>

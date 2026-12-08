@@ -18,13 +18,13 @@
 
 <div class="app-card">
   <% if @friends.empty? %>
-    <p class="text-muted">まだフレンドがいません。お互いにフォローすると、フレンドとして表示されます。</p>
+    <p>まだフレンドがいません。お互いにフォローすると、フレンドとして表示されます。</p>
   <% else %>
     <% @friends.each do |friend| %>
       <div class="row" style="margin-bottom:10px; align-items:center;">
         <div class="col-xs-8">
           <strong>@<%= friend.user_code %></strong><br>
-          <small class="text-muted"><%= friend.preferences.count %>ジャンルの好みを回答済み</small>
+          <small><%= friend.preferences.count %>ジャンルの好みを回答済み</small>
         </div>
         <div class="col-xs-4 text-right">
           <%= link_to "嗜好を見る", user_path(friend), class: "btn btn-sm btn-primary" %>
@@ -37,15 +37,15 @@
 <h3>フレンド申請</h3>
 <div class="app-card">
   <% if @incoming_requests.empty? %>
-    <p class="text-muted">新しいフレンド申請はありません。</p>
+    <p>新しいフレンド申請はありません。</p>
   <% else %>
     <% @incoming_requests.each do |request| %>
       <div class="row" style="margin-bottom:10px; align-items:center;">
         <div class="col-xs-8">
           <strong>@<%= request.follower.user_code %></strong>
         </div>
-        <div class="col-xs-4 text-right">
-          <%= button_to "承認", accept_relationship_path(request), method: :patch, class: "btn btn-sm btn-success" %>
+        <div class="col-xs-4 request-actions">
+          <%= button_to "承認", accept_relationship_path(request), method: :patch, class: "btn btn-sm btn-primary" %>
           <%= button_to "拒否", relationship_path(request), method: :delete, class: "btn btn-sm btn-default" %>
         </div>
       </div>

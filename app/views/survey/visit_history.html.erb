@@ -5,13 +5,13 @@
 
 <div class="app-card">
   <h1 style="text-align:left;"><%= link_to restaurant.name, restaurant_path(restaurant) %></h1>
-  <p class="text-muted">
+  <p>
     <%= restaurant.category.category %>　訪問日: <%= @visit_history.visited_on %>
   </p>
   <% if @review %>
     <%= render "survey/review_body", review: @review %>
   <% else %>
-    <p class="text-muted">まだレビューが投稿されていません。</p>
+    <p>まだレビューが投稿されていません。</p>
   <% end %>
 </div>
 
@@ -20,7 +20,7 @@
 
   <%= form_with url: visit_history_review_path(@visit_history), method: :post, local: true, scope: :review do |f| %>
     <div class="field" style="margin-top:10px;">
-      <label>総合評価 <small class="text-muted">（必須）</small></label>
+      <label>総合評価 <small>（必須）</small></label>
       <div class="option-chips">
         <% 5.downto(1) do |star| %>
           <label class="option-chip">
@@ -31,7 +31,7 @@
       </div>
     </div>
 
-    <p class="text-muted" style="margin-bottom:5px;"><small>以下の3項目はどれも任意です。分かる項目だけ入力してください。</small></p>
+    <p style="margin-bottom:5px;"><small>以下の3項目はどれも任意です。分かる項目だけ入力してください。</small></p>
     <% Review::ASPECTS.each do |aspect, label| %>
       <% current = @review&.aspect_rating(aspect) %>
       <div class="field" style="border-top:1px solid #eee; padding-top:10px;">
@@ -54,7 +54,7 @@
       </div>
     <% end %>
 
-    <p class="text-muted"><small>
+    <p><small>
       レビューは<strong>あなたへのおすすめ</strong>にだけ反映されます。<br>
       ★4・5：「<%= restaurant.category.category %>」の店が出やすくなる／★3：変化なし／★1・2：出にくくなる
     </small></p>

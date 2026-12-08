@@ -1,5 +1,5 @@
 class SurveyController < ApplicationController
-  before_action :authenticate_user!, except: [ :home, :research ]
+  before_action :authenticate_user!, except: [ :home ]
 
   PREFERENCE_LABELS = {
     5 => "大好き",
@@ -10,10 +10,6 @@ class SurveyController < ApplicationController
   }.freeze
 
   def home
-  end
-
-  # 研究へのご協力のお願い（新規登録の画面からリンク。ログイン前でも読める）
-  def research
   end
 
   def mypage

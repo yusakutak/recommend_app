@@ -11,13 +11,13 @@
   <h1 style="text-align:left;"><%= @restaurant.name %></h1>
   <p><%= @restaurant.category.category %>　<%= @restaurant.address %></p>
   <% if detail[:catch].present? %>
-    <p class="text-muted"><em>“<%= detail[:catch] %>”</em></p>
+    <p><em>“<%= detail[:catch] %>”</em></p>
   <% end %>
 
   <%= button_to "この店に行った（レビューを書く）", restaurant_visit_path(@restaurant), method: :post,
         class: "btn btn-primary btn-block-xs", form: { style: "margin-top:10px;" } %>
   <% if @last_visit %>
-    <small class="text-muted">
+    <small>
       前回の訪問: <%= @last_visit.visited_on %>
       <% if @my_review %>
         　あなたの評価: <%= "★" * @my_review.rating %>
@@ -46,6 +46,18 @@
     <% if detail[:capacity].present? %>
       <tr><th>席数</th><td><%= detail[:capacity] %>席</td></tr>
     <% end %>
+    <% [ [ "飲み放題", :free_drink, @restaurant.free_drink_note ], [ "食べ放題", :free_food, @restaurant.free_food_note ] ].each do |label, key, note| %>
+      <% next if detail[key].blank? %>
+      <tr>
+        <th><%= label %></th>
+        <td>
+          <%= note || detail[key] %>
+          <% if detail[key].to_s.start_with?("あり") %>
+            <br><small>料金やコースの内容は、HOT PEPPERのページで確認してください</small>
+          <% end %>
+        </td>
+      </tr>
+    <% end %>
   </table>
 </div>
 
@@ -63,7 +75,7 @@
     ].each do |label, value| %>
       <% next if value.blank? %>
       <div class="col-xs-6 col-sm-4" style="margin-bottom:10px;">
-        <small class="text-muted"><%= label %></small><br>
+        <small><%= label %></small><br>
         <%= value %>
       </div>
     <% end %>
@@ -78,7 +90,7 @@
   <strong>他のユーザーのレビュー</strong>
   <hr>
   <% if @restaurant.reviews.empty? %>
-    <p class="text-muted">まだレビューがありません。</p>
+    <p>まだレビューがありません。</p>
   <% else %>
     <% @restaurant.reviews.sort_by(&:updated_at).reverse_each do |review| %>
       <div style="margin-bottom:10px;">

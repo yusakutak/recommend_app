@@ -1,0 +1,4 @@
+<%# ページの下に置く「元の画面へ戻る」ボタン（スマホでは上まで戻らなくても押せるよう横幅いっぱい） %>
+<% if back_path %>
+  <%= link_to "← #{back_link_label(back_path)}", back_path, class: "btn btn-default btn-block-xs back-button" %>
+<% end %>

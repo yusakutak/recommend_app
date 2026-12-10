@@ -1,10 +1,13 @@
-<%= link_to "&#8592; 訪問履歴一覧".html_safe, visit_histories_path %>
+<% if back_path %>
+  <%= link_to "← #{back_link_label(back_path)}", back_path, class: "back-link" %>
+<% end %>
+<%= link_to "← 訪問履歴一覧", visit_histories_path, class: "back-link" %>
 
 <% restaurant = @visit_history.restaurant %>
 <% rating_labels = { 5 => "最高", 4 => "良い", 3 => "普通", 2 => "いまいち", 1 => "悪い" } %>
 
 <div class="app-card">
-  <h1 style="text-align:left;"><%= link_to restaurant.name, restaurant_path(restaurant) %></h1>
+  <h1 style="text-align:left;"><%= link_to restaurant.name, restaurant_path(restaurant, **{ back: back_path }.compact) %></h1>
   <p>
     <%= restaurant.category.category %>　訪問日: <%= @visit_history.visited_on %>
   </p>
@@ -19,6 +22,7 @@
   <strong><%= @review ? "レビューを編集する" : "レビューを書く" %></strong>
 
   <%= form_with url: visit_history_review_path(@visit_history), method: :post, local: true, scope: :review do |f| %>
+    <%= hidden_field_tag :back, back_path if back_path %>
     <div class="field" style="margin-top:10px;">
       <label>総合評価 <small>（必須）</small></label>
       <div class="option-chips">
@@ -62,3 +66,5 @@
     <%= f.submit(@review ? "レビューを更新" : "レビューを投稿", class: "btn btn-primary btn-block-xs") %>
   <% end %>
 </div>
+
+<%= render "survey/back_button" %>

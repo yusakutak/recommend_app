@@ -8,7 +8,17 @@ class ApplicationController < ActionController::Base
     mypage_path
   end
 
+  helper_method :back_path
+
   private
+
+  # 店のページを開く前にいた画面（グループのおすすめ・マイページ・検索結果）のパス
+  # 店のページ → 訪問の記録 → レビュー と引き継いで、元の画面に戻れるようにする
+  # 外のサイトへ飛ばされないよう、アプリの中のパス（"/" で始まり "//" で始まらない）だけ受け付ける
+  def back_path
+    path = params[:back].to_s
+    path if path.match?(%r{\A/(?![/\\])}) && path.length <= 2000
+  end
 
   def record_activity
     today = UserActivity.today.to_s

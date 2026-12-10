@@ -1,6 +1,6 @@
 <% detail = @restaurant.detail %>
 
-<%= link_to "&#8592; 検索結果へ".html_safe, search_path %>
+<%= link_to "← #{back_link_label(back_path)}", back_path || search_path, class: "back-link" %>
 
 <div class="app-card">
   <div class="app-card-thumb" style="height:200px; font-size:4em;">
@@ -15,13 +15,14 @@
   <% end %>
 
   <%= button_to "この店に行った（レビューを書く）", restaurant_visit_path(@restaurant), method: :post,
+        params: { back: back_path }.compact,
         class: "btn btn-primary btn-block-xs", form: { style: "margin-top:10px;" } %>
   <% if @last_visit %>
     <small>
       前回の訪問: <%= @last_visit.visited_on %>
       <% if @my_review %>
         　あなたの評価: <%= "★" * @my_review.rating %>
-        （<%= link_to "編集", visit_history_path(@last_visit) %>）
+        （<%= link_to "編集", visit_history_path(@last_visit, **{ back: back_path }.compact) %>）
       <% end %>
     </small>
   <% end %>
@@ -100,3 +101,5 @@
     <% end %>
   <% end %>
 </div>
+
+<%= render "survey/back_button" %>

@@ -16,10 +16,12 @@ class ReviewsController < ApplicationController
       review.public_send(:"#{aspect}_comment=", params.dig(:review, :"#{aspect}_comment").to_s.strip.presence)
     end
 
+    # 店のページを開く前の画面（グループなど）に戻れるよう、戻り先を引き継ぐ
+    back = { back: back_path }.compact
     if review.save
-      redirect_to visit_history_path(visit), notice: "レビューを保存しました。今後のおすすめに反映されます。"
+      redirect_to visit_history_path(visit, **back), notice: "レビューを保存しました。今後のおすすめに反映されます。"
     else
-      redirect_to visit_history_path(visit), alert: review.errors.full_messages.join(" / ")
+      redirect_to visit_history_path(visit, **back), alert: review.errors.full_messages.join(" / ")
     end
   end
 end

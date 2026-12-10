@@ -456,6 +456,17 @@ details[open] > .toggle-button::after {
 }
 
 /* フレンド申請：承認・拒否のボタンを横に並べる */
+/* 店のページ・訪問履歴の「← 〇〇へ」（上のリンクと下のボタン） */
+.back-link {
+  display: inline-block;
+  margin-right: 1em;
+}
+
+.back-button {
+  margin-top: 10px;
+  margin-bottom: 20px;
+}
+
 .request-actions {
   display: flex;
   justify-content: flex-end;
@@ -584,6 +595,11 @@ details[open] > .toggle-button::after {
   .btn-block-xs {
     display: block;
     width: 100%;
+  }
+
+  /* 「← 〇〇へ」は指で押しやすいよう、上下にすき間をとる */
+  .back-link {
+    padding: 8px 0;
   }
 
   .jumbotron {

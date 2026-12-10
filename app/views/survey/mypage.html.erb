@@ -62,7 +62,7 @@
   <div class="restaurant-grid">
     <% @recommended_restaurants.each do |restaurant, rate, adjustment| %>
       <div class="restaurant-grid-item">
-        <%= link_to restaurant_path(restaurant), style: "display:block;" do %>
+        <%= link_to restaurant_path(restaurant, back: request.fullpath), style: "display:block;" do %>
           <div class="app-card">
             <div class="app-card-thumb">
               <% if restaurant.image_url.present? %>

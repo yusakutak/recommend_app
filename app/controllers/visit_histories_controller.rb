@@ -9,6 +9,6 @@ class VisitHistoriesController < ApplicationController
     # 同じ日に同じ店を2回押しても、訪問履歴は1件だけにする
     visit = current_user.visit_histories.find_or_create_by!(restaurant: restaurant, visited_on: Date.current)
 
-    redirect_to visit_history_path(visit), notice: "#{restaurant.name}の訪問を記録しました。レビューを書いてみましょう。"
+    redirect_to visit_history_path(visit, **{ back: back_path }.compact), notice: "#{restaurant.name}の訪問を記録しました。レビューを書いてみましょう。"
   end
 end

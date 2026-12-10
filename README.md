@@ -31,7 +31,8 @@
 - `Guardfile` — ファイル変更を監視して自動でテストを実行する`guard`の設定
 - `.rubocop.yml` — Rubyのコードスタイルを自動チェックする`rubocop`の設定
 - `.ruby-version` — このプロジェクトで使うRubyのバージョン指定
-- `ER.xml` / `ER図.drawio` / `ER図.xlsx` / `テーブル定義書.xlsx` — 作図ツール（draw.io/Excel）で編集したER図・テーブル定義書（※実装と完全には同期していないことがあるので、正確な構造を知りたいときは後述の`db/schema.rb`を見るのが確実）
+- `ER図.drawio` — draw.ioで開けるER図（2026/12/10 に `db/schema.rb` に合わせて作り直した。messagesテーブルの削除、user_activitiesの追加、ログイン記録・レビューの3項目などを反映）
+- `ER.xml` / `ER図.xlsx` / `テーブル定義書.xlsx` — 以前に作図ツールで作ったER図・テーブル定義書（※古いままなので、正確な構造は `ER図.drawio`・後述の図・`db/schema.rb` を見る）
 - `中間発表スライド.html` — 中間発表用に作ったスライド
 
 ## 📁 app/ 配下の詳細
@@ -213,7 +214,7 @@ erDiagram
 | URL | 処理するアクション | 画面の内容 |
 |---|---|---|
 | `/` | `survey#home` | トップページ（このアプリの説明） |
-| `/users/sign_in` 等 | Devise標準 | ログイン（ユーザーID・メールアドレスのどちらでも可）・新規登録・パスワード再発行 |
+| `/users/sign_in` 等 | Devise標準 | ログイン（ユーザーID・メールアドレスのどちらでも可）・新規登録・パスワード再設定（`/users/password/new` でメールを送り、メールのリンクから `/users/password/edit` で新しいパスワードを設定） |
 | `/mypage` | `survey#mypage` | マイページ（おすすめ飲食店など） |
 | `/form` | `survey#form` / `update_preferences` | 好みアンケートの入力・保存 |
 | `/friends` | `survey#friends` | フレンド一覧・申請一覧 |
@@ -232,7 +233,8 @@ flowchart TD
         TOP["トップ（使い方）<br>/"]
         SIGNUP["新規登録<br>/users/sign_up"]
         LOGIN["ログイン<br>/users/sign_in"]
-        PWRESET["パスワード再設定<br>/users/password/new"]
+        PWRESET["パスワード再設定<br>（メールを送る）<br>/users/password/new"]
+        PWEDIT["新しいパスワードの設定<br>（メールのリンクから）<br>/users/password/edit"]
     end
 
     subgraph ログイン後
@@ -251,7 +253,9 @@ flowchart TD
     TOP -->|新規登録| SIGNUP
     TOP -->|ログイン| LOGIN
     SIGNUP <--> LOGIN
-    LOGIN --> PWRESET
+    LOGIN -->|パスワードを忘れた方| PWRESET
+    PWRESET -.->|メールのリンク| PWEDIT
+    PWEDIT ==>|変更するとログイン| MYPAGE
     SIGNUP ==>|登録直後| FORM
     FORM ==>|はじめての回答を保存| MYPAGE
     LOGIN ==>|2回目以降| MYPAGE
@@ -267,18 +271,24 @@ flowchart TD
 
     SEARCH --> SHOP
     SHOP -->|この店に行った| VISIT
+    SHOP -->|← 検索結果へ| SEARCH
+    VISIT -->|← 訪問履歴一覧| VISITS
     VISITS --> VISIT
     VISIT -->|店の情報| SHOP
     FRIENDS -->|フレンドの好み| PROFILE
-    PROFILE --> FORM
+    PROFILE -->|アンケートを編集| FORM
+    PROFILE -->|フレンドリストへ戻る| FRIENDS
     GROUPS -->|作成・選択| GROUP
     GROUP -->|おすすめの店| SHOP
+    GROUP -->|← グループ一覧| GROUPS
 ```
 
-- 太い矢印（`==>`）は、ログイン・新規登録の直後に自動で移動する流れ
+- 太い矢印（`==>`）は、ログイン・新規登録・パスワード変更の直後に自動で移動する流れ
+- 点線の矢印（`-.->`）は、アプリの画面ではなくメールのリンクで移動する流れ
+- 店の詳細の「← 検索結果へ」は、グループやマイページから来た場合も検索画面に戻る（[修正内容.md](修正内容.md) の課題）
 - 全ページ共通のヘッダー：ロゴ（ログイン中はマイページ、ログイン前はトップへ）・使い方（トップへ）・マイページ・ログアウト（トップへ）
 - 全ページ共通のフッター：HotPepperのクレジット
-- 各画面の「← マイページ」などの戻るリンクは省略している
+- 「← マイページ」「マイページへ戻る」の戻るリンクは省略している
 - アカウント編集画面（`/users/edit`）は用意されているが、画面からのリンクは無い
 
 ### 画面の流れ
